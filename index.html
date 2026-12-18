@@ -1361,6 +1361,8 @@
 
       const GROUPS = ["Groupe 1", "Groupe 2", "Groupe 3", "Groupe 4"];
 
+      const MONTH_NAMES = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
+
       function uid(prefix) {
         return prefix + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
       }
@@ -1399,6 +1401,8 @@
           elderTasks: [],
           monthlyReports: [],
           secretaryAdmin: [],
+          meetingAttendance: [],
+          publications: [],
           accounts: [],
           audits: [],
           groupVisits: [],
@@ -1408,7 +1412,7 @@
 
       const ARRAY_FIELDS = [
         'members', 'weeks', 'elderMeetings', 'soundAssignments', 'elderTasks',
-        'monthlyReports', 'secretaryAdmin', 'accounts', 'audits', 'groupVisits', 'territories'
+        'monthlyReports', 'secretaryAdmin', 'meetingAttendance', 'publications', 'accounts', 'audits', 'groupVisits', 'territories'
       ];
 
       /* Fusionne des données importées/lues avec les valeurs par défaut :
@@ -1453,7 +1457,9 @@
       let currentPage = 'home';
       let currentWeekId = state.weeks[0] ? state.weeks[0].id : null;
       let coordSubTab = 'meetings'; // meetings | sound | tasks
-      let secSubTab = 'reports';    // reports | accounts | admin
+      let secSubTab = 'reports';    // reports | attendance | publications | accounts | admin
+      let attendanceYear = new Date().getFullYear();
+      let attendanceMonth = new Date().getMonth() + 1;
       let serviceSubTab = 'territories'; // territories | visits
       let memberSearch = '';
       let memberGroupFilter = '';
@@ -2728,6 +2734,324 @@
       // ========================
       // PAGE 3: SECRÉTAIRE & COMPTABILITÉ
       // ========================
+      function attendanceValue(value) {
+        if (value === null || value === undefined || value === '') return null;
+        const number = Number(value);
+        return Number.isFinite(number) && number >= 0 ? number : null;
+      }
+
+      function attendanceStats(records) {
+        const stats = { weekday: 0, weekend: 0, total: 0, meetings: 0, average: 0 };
+        records.forEach(record => {
+          const weekday = attendanceValue(record.weekday);
+          const weekend = attendanceValue(record.weekend);
+          if (weekday !== null) {
+            stats.weekday += weekday;
+            stats.total += weekday;
+            stats.meetings += 1;
+          }
+          if (weekend !== null) {
+            stats.weekend += weekend;
+            stats.total += weekend;
+            stats.meetings += 1;
+          }
+        });
+        stats.average = stats.meetings ? stats.total / stats.meetings : 0;
+        return stats;
+      }
+
+      function formatAttendanceNumber(value) {
+        return new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 }).format(Number(value) || 0);
+      }
+
+      function attendanceYears() {
+        const years = new Set(state.meetingAttendance.map(record => Number(record.year)).filter(year => Number.isInteger(year)));
+        years.add(attendanceYear);
+        return [...years].sort((a, b) => b - a);
+      }
+
+      function attendanceTabHtml() {
+        const yearRecords = state.meetingAttendance.filter(record => Number(record.year) === attendanceYear);
+        const stats = attendanceStats(yearRecords);
+        const monthRecords = yearRecords.filter(record => Number(record.month) === attendanceMonth);
+        const weekRows = [1, 2, 3, 4, 5].map(week => {
+          const record = monthRecords.find(item => Number(item.week) === week);
+          const weekday = record ? attendanceValue(record.weekday) : null;
+          const weekend = record ? attendanceValue(record.weekend) : null;
+          const total = record ? (weekday || 0) + (weekend || 0) : null;
+          return `
+            <tr>
+              <td><strong>Semaine ${week}</strong></td>
+              <td>${weekday === null ? '—' : weekday}</td>
+              <td>${weekend === null ? '—' : weekend}</td>
+              <td><strong>${total === null ? '—' : total}</strong></td>
+              <td>
+                <div class="flex gap-1">
+                  <button class="btn btn-secondary btn-sm" data-attendance-week="${week}">${record ? 'Modifier' : '+ Ajouter'}</button>
+                  ${record ? `<button class="btn btn-danger btn-icon btn-sm" data-del-attendance="${esc(record.id)}" title="Supprimer">✕</button>` : ''}
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+        const yearRows = attendanceYears().map(year => {
+          const yearStats = attendanceStats(state.meetingAttendance.filter(record => Number(record.year) === year));
+          return `
+            <tr>
+              <td><strong>${year}</strong></td>
+              <td>${yearStats.weekday}</td>
+              <td>${yearStats.weekend}</td>
+              <td><strong>${yearStats.total}</strong></td>
+              <td>${yearStats.meetings}</td>
+              <td>${formatAttendanceNumber(yearStats.average)}</td>
+            </tr>
+          `;
+        }).join('');
+        return `
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">Assistance aux réunions</h3>
+              <p class="card-desc">Cinq semaines par mois. Laissez vide une réunion non tenue ou non renseignée.</p>
+            </div>
+            <button class="btn btn-primary btn-sm" id="btnAddAttendance">+ Assistance</button>
+          </div>
+          <div class="form-grid cols-2 mb-3">
+            <div class="form-group">
+              <label for="attendanceYearFilter">Année</label>
+              <input type="number" id="attendanceYearFilter" min="2000" max="2100" step="1" value="${attendanceYear}" />
+            </div>
+            <div class="form-group">
+              <label for="attendanceMonthFilter">Mois affiché</label>
+              <select id="attendanceMonthFilter">
+                ${MONTH_NAMES.map((name, index) => `<option value="${index + 1}" ${index + 1 === attendanceMonth ? 'selected' : ''}>${name}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div class="stats-grid">
+            <div class="stat-box"><div class="stat-val">${stats.total}</div><div class="stat-lbl">Total ${attendanceYear}</div></div>
+            <div class="stat-box"><div class="stat-val success">${formatAttendanceNumber(stats.average)}</div><div class="stat-lbl">Moyenne par réunion</div></div>
+            <div class="stat-box"><div class="stat-val" style="font-size:16px;">${stats.weekday}</div><div class="stat-lbl">Total en semaine</div></div>
+            <div class="stat-box"><div class="stat-val warning" style="font-size:16px;">${stats.weekend}</div><div class="stat-lbl">Total week-end</div></div>
+          </div>
+          <h4 style="margin:14px 0 8px;font-size:14px;">Assistance de ${MONTH_NAMES[attendanceMonth - 1]} ${attendanceYear}</h4>
+          <div class="table-wrap mb-3">
+            <table>
+              <thead><tr><th>Semaine</th><th>En semaine</th><th>Week-end</th><th>Total</th><th></th></tr></thead>
+              <tbody>${weekRows}</tbody>
+            </table>
+          </div>
+          <h4 style="margin:14px 0 8px;font-size:14px;">Synthèse annuelle</h4>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Année</th><th>En semaine</th><th>Week-end</th><th>Total</th><th>Réunions</th><th>Moyenne</th></tr></thead>
+              <tbody>${yearRows}</tbody>
+            </table>
+          </div>
+        `;
+      }
+
+      function publicationTabHtml() {
+        const publications = [...state.publications].sort((a, b) => String(a.title).localeCompare(String(b.title), 'fr'));
+        const totalCopies = state.publications.reduce((sum, publication) => sum + (Number(publication.quantity) || 0), 0);
+        const available = state.publications.filter(publication => (Number(publication.quantity) || 0) > 0).length;
+        const outOfStock = state.publications.length - available;
+        return `
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">Publications en stock</h3>
+              <p class="card-desc">Registre des publications disponibles et de leurs quantités.</p>
+            </div>
+            <button class="btn btn-primary btn-sm" id="btnAddPublication">+ Publication</button>
+          </div>
+          <div class="stats-grid">
+            <div class="stat-box"><div class="stat-val">${totalCopies}</div><div class="stat-lbl">Exemplaires en stock</div></div>
+            <div class="stat-box"><div class="stat-val success">${available}</div><div class="stat-lbl">Références disponibles</div></div>
+            <div class="stat-box"><div class="stat-val danger">${outOfStock}</div><div class="stat-lbl">Références en rupture</div></div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Publication</th><th>Référence</th><th>Stock</th><th>Disponibilité</th><th></th></tr></thead>
+              <tbody>
+                ${publications.length ? publications.map(publication => {
+                  const quantity = Number(publication.quantity) || 0;
+                  return `
+                    <tr>
+                      <td><strong>${esc(publication.title)}</strong>${publication.notes ? `<div class="text-sm text-muted">${esc(publication.notes)}</div>` : ''}</td>
+                      <td>${esc(publication.reference || '—')}</td>
+                      <td><strong>${quantity}</strong></td>
+                      <td><span class="badge ${quantity > 0 ? 'badge-success' : 'badge-danger'}">${quantity > 0 ? 'En stock' : 'Rupture'}</span></td>
+                      <td>
+                        <div class="flex gap-1">
+                          <button class="btn btn-secondary btn-sm" data-edit-publication="${esc(publication.id)}">Modifier</button>
+                          <button class="btn btn-danger btn-icon btn-sm" data-del-publication="${esc(publication.id)}" title="Supprimer">✕</button>
+                        </div>
+                      </td>
+                    </tr>
+                  `;
+                }).join('') : `<tr><td colspan="5" style="text-align:center;padding:18px;color:var(--text-muted);">Aucune publication enregistrée.</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+
+      function openAttendanceModal(week) {
+        const existing = week ? state.meetingAttendance.find(record =>
+          Number(record.year) === attendanceYear &&
+          Number(record.month) === attendanceMonth &&
+          Number(record.week) === week
+        ) : null;
+        const initialYear = existing ? Number(existing.year) : attendanceYear;
+        const initialMonth = existing ? Number(existing.month) : attendanceMonth;
+        const initialWeek = existing ? Number(existing.week) : (week || 1);
+        openModal(
+          existing ? 'Modifier l’assistance' : 'Ajouter l’assistance',
+          `
+          <div class="form-grid cols-2">
+            <div class="form-group"><label for="atYear">Année *</label><input type="number" id="atYear" min="2000" max="2100" step="1" value="${initialYear}" /></div>
+            <div class="form-group"><label for="atMonth">Mois *</label><select id="atMonth">${MONTH_NAMES.map((name, index) => `<option value="${index + 1}" ${index + 1 === initialMonth ? 'selected' : ''}>${name}</option>`).join('')}</select></div>
+            <div class="form-group"><label for="atWeek">Semaine *</label><select id="atWeek">${[1, 2, 3, 4, 5].map(number => `<option value="${number}" ${number === initialWeek ? 'selected' : ''}>Semaine ${number}</option>`).join('')}</select></div>
+            <div class="form-group"><label for="atWeekday">Assistance en semaine</label><input type="number" id="atWeekday" min="0" step="1" placeholder="Non renseignée" value="${existing && attendanceValue(existing.weekday) !== null ? attendanceValue(existing.weekday) : ''}" /></div>
+            <div class="form-group"><label for="atWeekend">Assistance week-end</label><input type="number" id="atWeekend" min="0" step="1" placeholder="Non renseignée" value="${existing && attendanceValue(existing.weekend) !== null ? attendanceValue(existing.weekend) : ''}" /></div>
+          </div>
+          `,
+          `<button class="btn btn-secondary" id="atCancel">Annuler</button><button class="btn btn-primary" id="atSave">Enregistrer</button>`
+        );
+        document.getElementById('atCancel').addEventListener('click', closeModal);
+        document.getElementById('atSave').addEventListener('click', () => {
+          const year = Number(document.getElementById('atYear').value);
+          const month = Number(document.getElementById('atMonth').value);
+          const selectedWeek = Number(document.getElementById('atWeek').value);
+          const readValue = id => {
+            const raw = document.getElementById(id).value.trim();
+            if (raw === '') return null;
+            const value = Number(raw);
+            return Number.isInteger(value) && value >= 0 ? value : undefined;
+          };
+          const weekday = readValue('atWeekday');
+          const weekend = readValue('atWeekend');
+          if (!Number.isInteger(year) || year < 2000 || year > 2100 || !Number.isInteger(month) || month < 1 || month > 12 || !Number.isInteger(selectedWeek) || selectedWeek < 1 || selectedWeek > 5) {
+            toast('Saisissez une année, un mois et une semaine valides.', 'error');
+            return;
+          }
+          if (weekday === undefined || weekend === undefined) {
+            toast('L’assistance doit être un nombre entier positif ou vide.', 'error');
+            return;
+          }
+          if (weekday === null && weekend === null) {
+            toast('Saisissez au moins une assistance.', 'error');
+            return;
+          }
+          const duplicate = state.meetingAttendance.find(record =>
+            record.id !== (existing ? existing.id : '') &&
+            Number(record.year) === year && Number(record.month) === month && Number(record.week) === selectedWeek
+          );
+          if (duplicate) {
+            toast('Cette semaine est déjà renseignée. Modifiez l’entrée existante.', 'error');
+            return;
+          }
+          const record = { id: existing ? existing.id : uid('ma'), year, month, week: selectedWeek, weekday, weekend };
+          if (existing) Object.assign(existing, record);
+          else state.meetingAttendance.unshift(record);
+          attendanceYear = year;
+          attendanceMonth = month;
+          secSubTab = 'attendance';
+          saveState(); closeModal(); renderSecretaire();
+          toast(existing ? 'Assistance mise à jour.' : 'Assistance ajoutée.', 'success');
+        });
+      }
+
+      function openPublicationModal(publicationId) {
+        const existing = publicationId ? state.publications.find(publication => publication.id === publicationId) : null;
+        openModal(
+          existing ? 'Modifier la publication' : 'Ajouter une publication',
+          `
+          <div class="form-grid">
+            <div class="form-group"><label for="pubTitle">Publication *</label><input type="text" id="pubTitle" placeholder="Ex. Brochure sur la famille" value="${existing ? esc(existing.title) : ''}" /></div>
+            <div class="form-grid cols-2">
+              <div class="form-group"><label for="pubReference">Référence</label><input type="text" id="pubReference" placeholder="Ex. BRO-12" value="${existing ? esc(existing.reference || '') : ''}" /></div>
+              <div class="form-group"><label for="pubQuantity">Quantité en stock *</label><input type="number" id="pubQuantity" min="0" step="1" value="${existing ? Number(existing.quantity) || 0 : 0}" /></div>
+            </div>
+            <div class="form-group"><label for="pubNotes">Notes</label><textarea id="pubNotes" placeholder="Format, langue ou emplacement">${existing ? esc(existing.notes || '') : ''}</textarea></div>
+          </div>
+          `,
+          `<button class="btn btn-secondary" id="pubCancel">Annuler</button><button class="btn btn-primary" id="pubSave">Enregistrer</button>`
+        );
+        document.getElementById('pubCancel').addEventListener('click', closeModal);
+        document.getElementById('pubSave').addEventListener('click', () => {
+          const title = document.getElementById('pubTitle').value.trim();
+          const quantityRaw = document.getElementById('pubQuantity').value.trim();
+          const quantity = Number(quantityRaw);
+          if (!title) { toast('Saisissez le nom de la publication.', 'error'); return; }
+          if (quantityRaw === '' || !Number.isInteger(quantity) || quantity < 0) { toast('La quantité doit être un nombre entier positif ou nul.', 'error'); return; }
+          const data = {
+            id: existing ? existing.id : uid('pub'),
+            title,
+            reference: document.getElementById('pubReference').value.trim(),
+            quantity,
+            notes: document.getElementById('pubNotes').value.trim()
+          };
+          if (existing) Object.assign(existing, data);
+          else state.publications.unshift(data);
+          secSubTab = 'publications';
+          saveState(); closeModal(); renderSecretaire();
+          toast(existing ? 'Publication mise à jour.' : 'Publication ajoutée au stock.', 'success');
+        });
+      }
+
+      function bindAttendanceEvents(el) {
+        const btnAddAttendance = document.getElementById('btnAddAttendance');
+        if (btnAddAttendance) btnAddAttendance.addEventListener('click', () => openAttendanceModal());
+        const yearFilter = document.getElementById('attendanceYearFilter');
+        if (yearFilter) yearFilter.addEventListener('change', () => {
+          const year = Number(yearFilter.value);
+          if (!Number.isInteger(year) || year < 2000 || year > 2100) {
+            toast('Saisissez une année valide.', 'error');
+            yearFilter.value = attendanceYear;
+            return;
+          }
+          attendanceYear = year;
+          renderSecretaire();
+        });
+        const monthFilter = document.getElementById('attendanceMonthFilter');
+        if (monthFilter) monthFilter.addEventListener('change', () => {
+          attendanceMonth = Number(monthFilter.value);
+          renderSecretaire();
+        });
+        el.querySelectorAll('[data-attendance-week]').forEach(button => {
+          button.addEventListener('click', () => openAttendanceModal(Number(button.dataset.attendanceWeek)));
+        });
+        el.querySelectorAll('[data-del-attendance]').forEach(button => {
+          button.addEventListener('click', () => {
+            const record = state.meetingAttendance.find(item => item.id === button.dataset.delAttendance);
+            if (!record) return;
+            const monthName = MONTH_NAMES[Number(record.month) - 1] || record.month;
+            confirmDialog('Supprimer cette assistance ?', `Supprimer l’assistance de ${monthName} ${record.year}, semaine ${record.week} ?`, () => {
+              state.meetingAttendance = state.meetingAttendance.filter(item => item.id !== record.id);
+              saveState(); renderSecretaire(); toast('Assistance supprimée.');
+            });
+          });
+        });
+      }
+
+      function bindPublicationsEvents(el) {
+        const btnAddPublication = document.getElementById('btnAddPublication');
+        if (btnAddPublication) btnAddPublication.addEventListener('click', () => openPublicationModal());
+        el.querySelectorAll('[data-edit-publication]').forEach(button => {
+          button.addEventListener('click', () => openPublicationModal(button.dataset.editPublication));
+        });
+        el.querySelectorAll('[data-del-publication]').forEach(button => {
+          button.addEventListener('click', () => {
+            const publication = state.publications.find(item => item.id === button.dataset.delPublication);
+            if (!publication) return;
+            confirmDialog('Supprimer cette publication ?', `Supprimer ${publication.title} du registre des publications ?`, () => {
+              state.publications = state.publications.filter(item => item.id !== publication.id);
+              saveState(); renderSecretaire(); toast('Publication supprimée.');
+            });
+          });
+        });
+      }
+
       function renderSecretaire() {
         const el = document.getElementById('page-secretaire');
         const acc = computeAccountsBalance();
@@ -2779,6 +3103,10 @@
               </table>
             </div>
           `;
+        } else if (secSubTab === 'attendance') {
+          tabContent = attendanceTabHtml();
+        } else if (secSubTab === 'publications') {
+          tabContent = publicationTabHtml();
         } else if (secSubTab === 'accounts') {
           tabContent = `
             <div class="card-header">
@@ -2881,6 +3209,8 @@
 
           <div class="subtabs">
             <button class="subtab-btn ${secSubTab === 'reports' ? 'active' : ''}" data-stab="reports">Rapports mensuels</button>
+            <button class="subtab-btn ${secSubTab === 'attendance' ? 'active' : ''}" data-stab="attendance">Assistance</button>
+            <button class="subtab-btn ${secSubTab === 'publications' ? 'active' : ''}" data-stab="publications">Publications</button>
             <button class="subtab-btn ${secSubTab === 'accounts' ? 'active' : ''}" data-stab="accounts">Comptabilité & Audits</button>
             <button class="subtab-btn ${secSubTab === 'admin' ? 'active' : ''}" data-stab="admin">Registres & Courriers</button>
           </div>
@@ -2933,6 +3263,9 @@
             saveState(); renderSecretaire(); toast('Suivi supprimé.');
           });
         });
+
+        bindAttendanceEvents(el);
+        bindPublicationsEvents(el);
       }
 
       function openReportModal() {
