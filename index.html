@@ -1,0 +1,3525 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1E3A5F" />
+  <meta name="description" content="Application hors ligne de gestion de l'assemblée locale : membres, programme hebdomadaire, réunions, comptabilité, territoires et visites.">
+  <link rel="manifest" href="manifest.json" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Assemblée Locale" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <title>Gestion de l'Assemblée Locale</title>
+  <style>
+    :root {
+      --primary: #1E3A5F;
+      --primary-light: #2B5282;
+      --primary-soft: #EBF2F9;
+      --accent: #3B82A6;
+      --bg: #F3F5F8;
+      --surface: #FFFFFF;
+      --surface-alt: #F8FAFC;
+      --border: #E2E8F0;
+      --text: #1A202C;
+      --text-muted: #64748B;
+      --success: #0F766E;
+      --success-bg: #CCFBF1;
+      --warning: #B45309;
+      --warning-bg: #FEF3C7;
+      --danger: #B91C1C;
+      --danger-bg: #FEE2E2;
+      --info: #1D4ED8;
+      --info-bg: #DBEAFE;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+      --shadow-lg: 0 12px 32px rgba(15, 23, 42, 0.16);
+      --radius: 14px;
+      --radius-sm: 10px;
+      --radius-xs: 7px;
+      --nav-height: 68px;
+      --header-height: 60px;
+      --sidebar-width: 248px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      overflow-x: hidden;
+    }
+
+    /* App Shell */
+    .app-shell {
+      display: flex;
+      min-height: 100vh;
+    }
+
+    /* Sidebar (Desktop) */
+    .sidebar {
+      display: none;
+      width: var(--sidebar-width);
+      background: var(--primary);
+      color: #FFFFFF;
+      flex-direction: column;
+      position: fixed;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      z-index: 40;
+      padding: 20px 14px;
+    }
+
+    .sidebar-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 4px 8px 20px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+      margin-bottom: 16px;
+    }
+
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 11px;
+      background: rgba(255, 255, 255, 0.16);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      opacity: 0.78;
+      margin-top: 2px;
+    }
+
+    .sidebar-nav {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex: 1;
+    }
+
+    .side-btn {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      padding: 11px 12px;
+      border: none;
+      background: transparent;
+      color: rgba(255, 255, 255, 0.82);
+      border-radius: var(--radius-sm);
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.18s ease, color 0.18s ease;
+    }
+
+    .side-btn:hover {
+      background: rgba(255, 255, 255, 0.12);
+      color: #FFFFFF;
+    }
+
+    .side-btn.active {
+      background: #FFFFFF;
+      color: var(--primary);
+      font-weight: 600;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .sidebar-footer {
+      border-top: 1px solid rgba(255, 255, 255, 0.14);
+      padding-top: 14px;
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.78);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .offline-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.2);
+      color: #A7F3D0;
+      width: fit-content;
+    }
+
+    .offline-pill-dark {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--success-bg);
+      color: var(--success);
+    }
+
+    .dot-green {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #10B981;
+      display: inline-block;
+    }
+
+    /* Main Column */
+    .main-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      padding-bottom: calc(var(--nav-height) + 18px);
+    }
+
+    /* Top Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      height: var(--header-height);
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+      gap: 10px;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .mobile-logo {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: var(--primary);
+      color: #FFFFFF;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .page-title-wrap {
+      min-width: 0;
+    }
+
+    .page-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin: 0;
+    }
+
+    .page-subtitle {
+      font-size: 11px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    /* Content Container */
+    .content {
+      width: 100%;
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 14px;
+    }
+
+    .page-section {
+      display: none;
+      animation: fadeIn 0.18s ease;
+    }
+
+    .page-section.active {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: 1px solid transparent;
+      border-radius: var(--radius-xs);
+      padding: 9px 13px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      font-family: inherit;
+      white-space: nowrap;
+      min-height: 38px;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #FFFFFF;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-light);
+    }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--text);
+      border-color: var(--border);
+    }
+
+    .btn-secondary:hover {
+      background: var(--surface-alt);
+      border-color: #CBD5E1;
+    }
+
+    .btn-soft {
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+
+    .btn-soft:hover {
+      background: #DCE8F4;
+    }
+
+    .btn-danger {
+      background: var(--danger-bg);
+      color: var(--danger);
+    }
+
+    .btn-danger:hover {
+      background: #FECACA;
+    }
+
+    .btn-sm {
+      padding: 6px 10px;
+      font-size: 12px;
+      min-height: 32px;
+    }
+
+    .btn-icon {
+      padding: 7px;
+      min-width: 34px;
+      min-height: 34px;
+      border-radius: 8px;
+    }
+
+    /* Cards & Layout */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 15px;
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 14px;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    .card-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card-desc {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin: 2px 0 0;
+    }
+
+    .hero-card {
+      background: linear-gradient(135deg, #1E3A5F 0%, #2C5282 100%);
+      color: #FFFFFF;
+      border: none;
+      padding: 18px;
+      border-radius: 16px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow-md);
+    }
+
+    .hero-title {
+      font-size: 19px;
+      font-weight: 700;
+      margin: 0 0 4px;
+    }
+
+    .hero-sub {
+      font-size: 13px;
+      opacity: 0.88;
+      margin: 0 0 14px;
+    }
+
+    .hero-stats {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .hero-stat {
+      background: rgba(255, 255, 255, 0.13);
+      border-radius: 11px;
+      padding: 10px 12px;
+    }
+
+    .hero-stat-val {
+      font-size: 20px;
+      font-weight: 700;
+      line-height: 1.15;
+    }
+
+    .hero-stat-lbl {
+      font-size: 11px;
+      opacity: 0.85;
+      margin-top: 2px;
+    }
+
+    /* Role Grid */
+    .role-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .role-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 15px;
+      display: flex;
+      align-items: flex-start;
+      gap: 13px;
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+      text-align: left;
+      width: 100%;
+    }
+
+    .role-card:hover {
+      border-color: var(--primary-light);
+      box-shadow: var(--shadow-md);
+      transform: translateY(-1px);
+    }
+
+    .role-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .role-icon.blue { background: #E0ECFA; color: #1E3A5F; }
+    .role-icon.teal { background: #CCFBF1; color: #0F766E; }
+    .role-icon.amber { background: #FEF3C7; color: #B45309; }
+    .role-icon.indigo { background: #E0E7FF; color: #3730A3; }
+
+    .role-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .role-name {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 3px;
+    }
+
+    .role-desc {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.35;
+    }
+
+    .role-meta {
+      margin-top: 8px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    /* Stats Strip */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .stat-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .stat-val {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--primary);
+      line-height: 1.15;
+    }
+
+    .stat-val.success { color: var(--success); }
+    .stat-val.warning { color: var(--warning); }
+    .stat-val.danger { color: var(--danger); }
+
+    .stat-lbl {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 3px;
+      font-weight: 500;
+    }
+
+    /* Sub-tabs */
+    .subtabs {
+      display: flex;
+      gap: 6px;
+      background: #E9EEF4;
+      padding: 4px;
+      border-radius: 11px;
+      margin-bottom: 14px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .subtabs::-webkit-scrollbar { display: none; }
+
+    .subtab-btn {
+      flex: 1;
+      min-width: fit-content;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 8px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+
+    .subtab-btn.active {
+      background: var(--surface);
+      color: var(--primary);
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .badge-success { background: var(--success-bg); color: var(--success); }
+    .badge-warning { background: var(--warning-bg); color: var(--warning); }
+    .badge-danger { background: var(--danger-bg); color: var(--danger); }
+    .badge-info { background: var(--info-bg); color: var(--info); }
+    .badge-neutral { background: #F1F5F9; color: #475569; }
+    .badge-primary { background: var(--primary-soft); color: var(--primary); }
+
+    /* List Items */
+    .item-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .item-row {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .item-row-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .item-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+      margin: 0;
+    }
+
+    .item-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .item-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    /* Program Group Sections (Vie Chrétienne) */
+    .part-group-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 6px 10px;
+      border-radius: 7px;
+      margin: 14px 0 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .part-group-title.joyaux { background: #E6F0F5; color: #1E4E68; }
+    .part-group-title.ministere { background: #FEF3C7; color: #92400E; }
+    .part-group-title.vie { background: #FEE2E2; color: #991B1B; }
+    .part-group-title.general { background: #EEF2F6; color: #334155; }
+
+    .assign-row {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 11px 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      margin-bottom: 8px;
+    }
+
+    .assign-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .assign-label {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .assign-theme {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 1px;
+    }
+
+    .assign-controls {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+
+    /* Forms & Inputs */
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 11px;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    label {
+      font-size: 12px;
+      font-weight: 600;
+      color: #334155;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    input[type="date"],
+    input[type="time"],
+    input[type="tel"],
+    input[type="month"],
+    select,
+    textarea {
+      width: 100%;
+      padding: 10px 11px;
+      border: 1px solid #CBD5E1;
+      border-radius: var(--radius-xs);
+      font-size: 14px;
+      font-family: inherit;
+      color: var(--text);
+      background: var(--surface);
+      min-height: 40px;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--primary-light);
+      box-shadow: 0 0 0 3px rgba(43, 82, 130, 0.14);
+    }
+
+    textarea {
+      min-height: 74px;
+      resize: vertical;
+    }
+
+    /* Progress Bar */
+    .progress-wrap {
+      width: 100%;
+      height: 8px;
+      background: #E2E8F0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-bar {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--primary-light);
+      transition: width 0.2s ease;
+    }
+
+    .progress-bar.done { background: var(--success); }
+    .progress-bar.warn { background: var(--warning); }
+
+    /* Table Wrapper */
+    .table-wrap {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      min-width: 480px;
+    }
+
+    th, td {
+      padding: 9px 11px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      background: var(--surface-alt);
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #475569;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    /* Bottom Navigation (Mobile) */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: var(--nav-height);
+      background: #FFFFFF;
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      z-index: 40;
+      padding-bottom: env(safe-area-inset-bottom, 0);
+      box-shadow: 0 -2px 10px rgba(15, 23, 42, 0.05);
+    }
+
+    .nav-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      font-size: 10.5px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 6px 2px;
+      font-family: inherit;
+    }
+
+    .nav-btn svg {
+      width: 22px;
+      height: 22px;
+    }
+
+    .nav-btn.active {
+      color: var(--primary);
+    }
+
+    .nav-btn.active .nav-icon-wrap {
+      background: var(--primary-soft);
+      border-radius: 999px;
+      padding: 3px 12px;
+    }
+
+    .nav-icon-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3px 8px;
+      transition: background 0.15s ease;
+    }
+
+    /* Filter Bar */
+    .filter-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .filter-bar input,
+    .filter-bar select {
+      flex: 1;
+      min-width: 140px;
+      min-height: 36px;
+      padding: 7px 10px;
+      font-size: 13px;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.48);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 100;
+      padding: 0;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      background: var(--surface);
+      width: 100%;
+      max-width: 560px;
+      max-height: 90vh;
+      border-radius: 18px 18px 0 0;
+      display: flex;
+      flex-direction: column;
+      box-shadow: var(--shadow-lg);
+      animation: slideUp 0.2s ease;
+    }
+
+    @keyframes slideUp {
+      from { transform: translateY(20px); opacity: 0.7; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    .modal-header {
+      padding: 15px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .modal-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .modal-body {
+      padding: 16px 18px;
+      overflow-y: auto;
+      flex: 1;
+    }
+
+    .modal-footer {
+      padding: 12px 18px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      background: var(--surface-alt);
+      border-radius: 0 0 14px 14px;
+    }
+
+    /* Toast */
+    .toast-container {
+      position: fixed;
+      bottom: calc(var(--nav-height) + 14px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 150;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      width: calc(100% - 28px);
+      max-width: 420px;
+      pointer-events: none;
+    }
+
+    .toast {
+      background: #1E293B;
+      color: #FFFFFF;
+      padding: 11px 15px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 500;
+      box-shadow: var(--shadow-md);
+      text-align: center;
+      animation: fadeIn 0.18s ease;
+    }
+
+    .toast.success { background: #0F766E; }
+    .toast.error { background: #B91C1C; }
+
+    /* Week Selector */
+    .week-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    .week-select-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+      min-width: 180px;
+    }
+
+    /* Empty State */
+    .empty-state {
+      text-align: center;
+      padding: 26px 14px;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+
+    .empty-state strong {
+      display: block;
+      color: var(--text);
+      margin-bottom: 4px;
+      font-size: 14px;
+    }
+
+    /* Checkbox row */
+    .check-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 9px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+    }
+
+    .check-item input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      margin-top: 2px;
+      accent-color: var(--primary);
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    .check-text {
+      flex: 1;
+      font-size: 13px;
+    }
+
+    .check-text.done {
+      text-decoration: line-through;
+      color: var(--text-muted);
+    }
+
+    /* Responsive Desktop */
+    @media (min-width: 640px) {
+      .hero-stats { grid-template-columns: repeat(4, 1fr); }
+      .stats-grid { grid-template-columns: repeat(4, 1fr); }
+      .role-grid { grid-template-columns: repeat(2, 1fr); }
+      .form-grid.cols-2 { grid-template-columns: repeat(2, 1fr); }
+      .assign-controls { grid-template-columns: 1fr 1fr auto; align-items: center; }
+      .assign-controls.pair { grid-template-columns: 1fr 1fr 140px; }
+      .modal-backdrop { align-items: center; padding: 18px; }
+      .modal { border-radius: 16px; max-height: 86vh; }
+    }
+
+    @media (min-width: 900px) {
+      .sidebar { display: flex; }
+      .bottom-nav { display: none; }
+      .mobile-logo { display: none; }
+      .main-area {
+        margin-left: var(--sidebar-width);
+        padding-bottom: 24px;
+      }
+      .topbar { padding: 0 24px; }
+      .content { padding: 20px 24px; }
+      .toast-container { bottom: 20px; left: calc(var(--sidebar-width) + 50%); transform: translateX(-50%); }
+    }
+
+    /* Utility */
+    .flex { display: flex; }
+    .items-center { align-items: center; }
+    .justify-between { justify-content: space-between; }
+    .gap-2 { gap: 8px; }
+    .gap-1 { gap: 4px; }
+    .mt-2 { margin-top: 8px; }
+    .mt-3 { margin-top: 12px; }
+    .mb-2 { margin-bottom: 8px; }
+    .mb-3 { margin-bottom: 12px; }
+    .text-muted { color: var(--text-muted); }
+    .text-sm { font-size: 12px; }
+    .font-bold { font-weight: 700; }
+    .w-full { width: 100%; }
+    .hidden { display: none !important; }
+
+    .print-box {
+      background: var(--surface-alt);
+      border: 1px dashed #CBD5E1;
+      border-radius: 10px;
+      padding: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      white-space: pre-wrap;
+      max-height: 360px;
+      overflow-y: auto;
+      line-height: 1.5;
+    }
+
+    .role-member-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--primary-soft);
+      border: 1px solid #C8DCEF;
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .role-member-banner span {
+      font-size: 12.5px;
+      color: var(--primary);
+      font-weight: 500;
+    }
+
+    /* ===== PWA : bouton installer ===== */
+    .btn-install {
+      background: #fff;
+      color: var(--primary);
+      border: 1px solid var(--primary);
+      font-weight: 600;
+    }
+    .btn-install.hidden { display: none !important; }
+    .btn-lock {
+      background: rgba(255,255,255,.14);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,.35);
+    }
+    .btn-lock:hover { background: rgba(255,255,255,.24); }
+
+    /* ===== Écran de verrouillage (sécurité) ===== */
+    .lock-screen {
+      position: fixed; inset: 0; z-index: 9999;
+      background: linear-gradient(160deg, #163053 0%, #1E3A5F 45%, #2B5282 100%);
+      display: flex; align-items: center; justify-content: center;
+      padding: 24px;
+      -webkit-user-select: none; user-select: none;
+    }
+    .lock-card {
+      background: #fff; width: 100%; max-width: 380px;
+      border-radius: 20px; padding: 30px 26px;
+      box-shadow: 0 24px 60px rgba(0,0,0,.35);
+      text-align: center;
+      animation: lockIn .28s ease;
+    }
+    @keyframes lockIn { from { transform: translateY(14px); opacity: 0; } to { transform: none; opacity: 1; } }
+    .lock-icon {
+      width: 64px; height: 64px; border-radius: 18px;
+      background: var(--primary-soft); color: var(--primary);
+      display: flex; align-items: center; justify-content: center;
+      margin: 0 auto 14px;
+    }
+    .lock-card h2 { font-size: 20px; color: var(--primary); margin-bottom: 6px; }
+    .lock-card p { font-size: 13px; color: var(--text-muted); margin-bottom: 18px; }
+    .lock-code {
+      width: 100%; text-align: center; letter-spacing: 14px;
+      font-size: 26px; font-weight: 700; padding: 12px 12px 12px 26px;
+      border: 2px solid var(--border); border-radius: 12px;
+      background: var(--surface-alt); color: var(--text);
+    }
+    .lock-code:focus { outline: none; border-color: var(--primary); }
+    .lock-actions { margin-top: 16px; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+    .lock-error { color: var(--danger); font-size: 13px; margin-top: 10px; min-height: 18px; }
+    .lock-hint { font-size: 12px; color: var(--text-muted); margin-top: 14px; line-height: 1.5; }
+    .lock-dots { display: flex; justify-content: center; gap: 8px; margin: 12px 0 4px; }
+    .lock-dots span { width: 12px; height: 12px; border-radius: 50%; background: #CBD8E6; }
+    .lock-dots span.on { background: var(--primary); }
+
+    /* Améliorations générales */
+    body.locked { overflow: hidden; }
+    button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+      outline: 2px solid #7FA8D4; outline-offset: 1px;
+    }
+    .topbar { padding-top: env(safe-area-inset-top); }
+    .btn { transition: background .15s ease, transform .08s ease; }
+    .btn:active { transform: scale(.97); }
+  </style>
+</head>
+<body>
+
+  <!-- ===== Écran de sécurité : code d'accès ===== -->
+  <div class="lock-screen" id="lockScreen" style="display:none;">
+    <div class="lock-card">
+      <div class="lock-icon">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      </div>
+      <h2 id="lockTitle">Accès sécurisé</h2>
+      <p id="lockSub">Saisissez votre code à 4 à 6 chiffres pour ouvrir l'application.</p>
+      <input type="password" class="lock-code" id="lockCode" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="••••" />
+      <div class="lock-dots" id="lockDots"></div>
+      <div class="lock-error" id="lockError"></div>
+      <div class="lock-actions">
+        <button class="btn btn-secondary btn-sm" id="lockCancel" style="display:none;">Retour</button>
+        <button class="btn btn-primary" id="lockOk" style="min-width:140px;">Ouvrir</button>
+      </div>
+      <div class="lock-hint" id="lockHint">Vos données (noms, téléphones, comptabilité) restent privées sur cet appareil.</div>
+    </div>
+  </div>
+
+  <div class="app-shell">
+    <!-- Sidebar (Desktop) -->
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+        </div>
+        <div>
+          <div class="brand-title">Assemblée Locale</div>
+          <div class="brand-sub">Gestion hors ligne</div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav" id="sidebarNav">
+        <button class="side-btn active" data-page="home">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 10v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V10"/></svg>
+          <span>Accueil</span>
+        </button>
+        <button class="side-btn" data-page="vie">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></svg>
+          <span>Vie Chrétienne</span>
+        </button>
+        <button class="side-btn" data-page="coord">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          <span>Coordinateur</span>
+        </button>
+        <button class="side-btn" data-page="secretaire">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>
+          <span>Secrétaire</span>
+        </button>
+        <button class="side-btn" data-page="service">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>
+          <span>Resp. Service</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="offline-pill"><span class="dot-green"></span> 100% Hors ligne</div>
+        <div id="sidebarCongName" style="font-weight:600;color:#fff;"></div>
+        <div style="opacity:.78;">Données enregistrées localement sur cet appareil.</div>
+      </div>
+    </aside>
+
+    <!-- Main Area -->
+    <div class="main-area">
+      <!-- Top Header -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <div class="mobile-logo">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+          </div>
+          <div class="page-title-wrap">
+            <h1 class="page-title" id="headerTitle">Assemblée Locale</h1>
+            <div class="page-subtitle" id="headerSubtitle">Gestion hors ligne • Sauvegarde locale</div>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn btn-soft btn-sm" id="btnOpenMembers" title="Voir ou gérer les membres">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            <span id="memberCountTop">0</span>
+          </button>
+          <button class="btn btn-primary btn-sm" id="btnQuickAddMember">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Membre
+          </button>
+          <button class="btn btn-install btn-sm hidden" id="btnInstallPwa" title="Installer l'application">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Installer
+          </button>
+          <button class="btn btn-lock btn-sm" id="btnLockApp" title="Verrouiller l'application">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            Verrouiller
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Content -->
+      <main class="content">
+        <!-- HOME PAGE -->
+        <section class="page-section active" id="page-home"></section>
+
+        <!-- VIE CHRÉTIENNE PAGE -->
+        <section class="page-section" id="page-vie"></section>
+
+        <!-- COORDINATEUR PAGE -->
+        <section class="page-section" id="page-coord"></section>
+
+        <!-- SECRÉTAIRE PAGE -->
+        <section class="page-section" id="page-secretaire"></section>
+
+        <!-- RESPONSABLE DE SERVICE PAGE -->
+        <section class="page-section" id="page-service"></section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Bottom Navigation (Mobile) -->
+  <nav class="bottom-nav" id="bottomNav">
+    <button class="nav-btn active" data-page="home">
+      <div class="nav-icon-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 10v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V10"/></svg>
+      </div>
+      <span>Accueil</span>
+    </button>
+    <button class="nav-btn" data-page="vie">
+      <div class="nav-icon-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+      </div>
+      <span>Vie chrét.</span>
+    </button>
+    <button class="nav-btn" data-page="coord">
+      <div class="nav-icon-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+      </div>
+      <span>Coord.</span>
+    </button>
+    <button class="nav-btn" data-page="secretaire">
+      <div class="nav-icon-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>
+      </div>
+      <span>Secrétaire</span>
+    </button>
+    <button class="nav-btn" data-page="service">
+      <div class="nav-icon-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>
+      </div>
+      <span>Service</span>
+    </button>
+  </nav>
+
+  <!-- Modal -->
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modalTitle">Titre</h2>
+        <button class="btn btn-secondary btn-icon" id="modalCloseBtn" aria-label="Fermer">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+      <div class="modal-footer" id="modalFooter"></div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <!-- Hidden file input for import -->
+  <input type="file" id="importFileInput" accept=".json,application/json" class="hidden" />
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'jw_assemblee_locale_v2';
+
+      const PAGE_META = {
+        home: { title: "Assemblée Locale", sub: "Vue d'ensemble • Hors ligne" },
+        vie: { title: "Réunion Vie Chrétienne", sub: "Programmation & attributions hebdomadaires" },
+        coord: { title: "Coordinateur des Anciens", sub: "Réunions, sonorisation, accueil & tâches" },
+        secretaire: { title: "Secrétaire & Comptabilité", sub: "Rapports, registres & suivi financier" },
+        service: { title: "Responsable de Service", sub: "Visites de groupes & suivi des territoires" }
+      };
+
+      const MEMBER_ROLES = [
+        "Ancien",
+        "Assistant ministériel",
+        "Pionnier permanent",
+        "Pionnier auxiliaire",
+        "Proclamateur",
+        "Proclamateur non baptisé"
+      ];
+
+      const GROUPS = ["Groupe 1", "Groupe 2", "Groupe 3", "Groupe 4"];
+
+      function uid(prefix) {
+        return prefix + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+      }
+
+      function esc(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#039;');
+      }
+
+      function formatMoney(n) {
+        const num = Number(n) || 0;
+        const cur = (state && state.currency) ? state.currency : 'FBU';
+        return new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(num) + ' ' + cur;
+      }
+
+      function formatDateFr(dateStr) {
+        if (!dateStr) return '—';
+        const parts = dateStr.split('-');
+        if (parts.length !== 3) return dateStr;
+        return parts[2] + '/' + parts[1] + '/' + parts[0];
+      }
+
+      function getDefaultData() {
+        return {
+          congregationName: "Mon Assemblée Locale",
+          currency: "FBU",
+          members: [],
+          weeks: [],
+          elderMeetings: [],
+          soundAssignments: [],
+          elderTasks: [],
+          monthlyReports: [],
+          secretaryAdmin: [],
+          accounts: [],
+          audits: [],
+          groupVisits: [],
+          territories: []
+        };
+      }
+
+      const ARRAY_FIELDS = [
+        'members', 'weeks', 'elderMeetings', 'soundAssignments', 'elderTasks',
+        'monthlyReports', 'secretaryAdmin', 'accounts', 'audits', 'groupVisits', 'territories'
+      ];
+
+      /* Fusionne des données importées/lues avec les valeurs par défaut :
+         garantit que chaque liste existe et que les champs texte ne sont pas vides,
+         évite les plantages « undefined.filter » après un import incomplet. */
+      function normalizeState(parsed) {
+        const base = getDefaultData();
+        if (!parsed || typeof parsed !== 'object') return base;
+        const out = Object.assign({}, base, parsed);
+        ARRAY_FIELDS.forEach(k => {
+          if (!Array.isArray(out[k])) out[k] = [];
+        });
+        out.congregationName = String(out.congregationName || base.congregationName);
+        out.currency = String(out.currency || base.currency);
+        return out;
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.members)) {
+              return normalizeState(parsed);
+            }
+          }
+        } catch (e) {
+          // stockage corrompu : on repart sur des données propres
+        }
+        return getDefaultData();
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {
+          // ignore storage errors
+        }
+      }
+
+      let state = loadState();
+      let currentPage = 'home';
+      let currentWeekId = state.weeks[0] ? state.weeks[0].id : null;
+      let coordSubTab = 'meetings'; // meetings | sound | tasks
+      let secSubTab = 'reports';    // reports | accounts | admin
+      let serviceSubTab = 'territories'; // territories | visits
+      let memberSearch = '';
+      let memberGroupFilter = '';
+      let territoryStatusFilter = '';
+
+      // Helper getters
+      function getMember(id) {
+        return state.members.find(m => m.id === id) || null;
+      }
+
+      function getMemberName(id, fallback) {
+        const m = getMember(id);
+        return m ? m.name : (fallback || 'Non attribué');
+      }
+
+      function memberOptionsHtml(selectedId, placeholder, filterRole) {
+        let html = `<option value="">${esc(placeholder || '— Sélectionner —')}</option>`;
+        state.members.forEach(m => {
+          if (filterRole && !filterRole.includes(m.role)) return;
+          const sel = m.id === selectedId ? 'selected' : '';
+          html += `<option value="${esc(m.id)}" ${sel}>${esc(m.name)} (${esc(m.role)})</option>`;
+        });
+        return html;
+      }
+
+      function statusBadge(status) {
+        const map = {
+          confirmed: ['badge-success', 'Confirmé'],
+          pending: ['badge-warning', 'En attente'],
+          unassigned: ['badge-neutral', 'Non attribué'],
+          'Terminé': ['badge-success', 'Terminé'],
+          'Vérifié': ['badge-success', 'Vérifié'],
+          'Reçu': ['badge-success', 'Reçu'],
+          'En cours': ['badge-info', 'En cours'],
+          'Programmé': ['badge-primary', 'Programmé'],
+          'À faire': ['badge-warning', 'À faire'],
+          'En attente': ['badge-warning', 'En attente'],
+          'Attribué': ['badge-info', 'Attribué'],
+          'Libre': ['badge-neutral', 'Libre'],
+          'À revoir': ['badge-danger', 'À revoir'],
+          'Haute': ['badge-danger', 'Haute'],
+          'Moyenne': ['badge-warning', 'Moyenne'],
+          'Basse': ['badge-neutral', 'Basse']
+        };
+        const entry = map[status] || ['badge-neutral', status || '—'];
+        return `<span class="badge ${entry[0]}">${esc(entry[1])}</span>`;
+      }
+
+      // Toast
+      function toast(msg, type) {
+        const wrap = document.getElementById('toastContainer');
+        const el = document.createElement('div');
+        el.className = 'toast' + (type ? ' ' + type : '');
+        el.textContent = msg;
+        wrap.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transition = 'opacity 0.2s ease';
+          setTimeout(() => el.remove(), 220);
+        }, 2500);
+      }
+
+      // Modal helpers
+      const modalBackdrop = document.getElementById('modalBackdrop');
+      const modalTitle = document.getElementById('modalTitle');
+      const modalBody = document.getElementById('modalBody');
+      const modalFooter = document.getElementById('modalFooter');
+
+      function openModal(title, bodyHtml, footerHtml) {
+        modalTitle.textContent = title;
+        modalBody.innerHTML = bodyHtml;
+        modalFooter.innerHTML = footerHtml || '';
+        modalBackdrop.classList.add('open');
+      }
+
+      function closeModal() {
+        modalBackdrop.classList.remove('open');
+        modalBody.innerHTML = '';
+        modalFooter.innerHTML = '';
+      }
+
+      document.getElementById('modalCloseBtn').addEventListener('click', closeModal);
+      modalBackdrop.addEventListener('click', (e) => {
+        if (e.target === modalBackdrop) closeModal();
+      });
+
+      function confirmDialog(title, message, onConfirm, confirmLabel) {
+        openModal(
+          title,
+          `<p style="margin:0;font-size:14px;color:var(--text);">${esc(message)}</p>`,
+          `<button class="btn btn-secondary" id="dlgCancel">Annuler</button>
+           <button class="btn btn-danger" id="dlgOk">${esc(confirmLabel || 'Supprimer')}</button>`
+        );
+        document.getElementById('dlgCancel').addEventListener('click', closeModal);
+        document.getElementById('dlgOk').addEventListener('click', () => {
+          closeModal();
+          onConfirm();
+        });
+      }
+
+      // Navigation
+      function navigateTo(page) {
+        if (!PAGE_META[page]) return;
+        currentPage = page;
+        document.querySelectorAll('.page-section').forEach(s => s.classList.remove('active'));
+        document.getElementById('page-' + page).classList.add('active');
+
+        document.querySelectorAll('[data-page]').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.page === page);
+        });
+
+        document.getElementById('headerTitle').textContent = PAGE_META[page].title;
+        document.getElementById('headerSubtitle').textContent = PAGE_META[page].sub;
+        window.scrollTo({ top: 0, behavior: 'instant' });
+        renderCurrentPage();
+      }
+
+      document.querySelectorAll('[data-page]').forEach(btn => {
+        btn.addEventListener('click', () => navigateTo(btn.dataset.page));
+      });
+
+      function updateGlobalHeader() {
+        document.getElementById('memberCountTop').textContent = state.members.length;
+        document.getElementById('sidebarCongName').textContent = state.congregationName || 'Assemblée Locale';
+      }
+
+      function renderRoleMemberBanner(roleLabel) {
+        return `
+          <div class="role-member-banner">
+            <span><strong>${esc(roleLabel)}</strong> : vous pouvez ajouter ou modifier les membres à tout moment.</span>
+            <div class="flex gap-2">
+              <button class="btn btn-secondary btn-sm" data-action="view-members">Voir (${state.members.length})</button>
+              <button class="btn btn-primary btn-sm" data-action="add-member">+ Ajouter membre</button>
+            </div>
+          </div>
+        `;
+      }
+
+      function bindCommonActions(container) {
+        container.querySelectorAll('[data-action="add-member"]').forEach(b => {
+          b.addEventListener('click', () => openMemberFormModal());
+        });
+        container.querySelectorAll('[data-action="view-members"]').forEach(b => {
+          b.addEventListener('click', () => openMembersListModal());
+        });
+      }
+
+      function renderCurrentPage() {
+        updateGlobalHeader();
+        if (currentPage === 'home') renderHome();
+        else if (currentPage === 'vie') renderVie();
+        else if (currentPage === 'coord') renderCoord();
+        else if (currentPage === 'secretaire') renderSecretaire();
+        else if (currentPage === 'service') renderService();
+      }
+
+      // ========================
+      // SHARED: MEMBERS MANAGEMENT
+      // ========================
+      function openMembersListModal() {
+        const renderList = () => {
+          const q = memberSearch.trim().toLowerCase();
+          const filtered = state.members.filter(m => {
+            const matchQ = !q || m.name.toLowerCase().includes(q) || (m.role || '').toLowerCase().includes(q) || (m.phone || '').includes(q);
+            const matchG = !memberGroupFilter || m.group === memberGroupFilter;
+            return matchQ && matchG;
+          });
+
+          const listHtml = filtered.length ? filtered.map(m => `
+            <div class="item-row">
+              <div class="item-row-top">
+                <div>
+                  <div class="item-title">${esc(m.name)}</div>
+                  <div class="item-sub">${esc(m.group || 'Sans groupe')} ${m.phone ? '• ' + esc(m.phone) : ''}</div>
+                </div>
+                <div class="flex gap-1">
+                  <button class="btn btn-secondary btn-icon btn-sm" data-edit-member="${esc(m.id)}" title="Modifier">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                  </button>
+                  <button class="btn btn-danger btn-icon btn-sm" data-del-member="${esc(m.id)}" title="Supprimer">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="flex items-center gap-2" style="flex-wrap:wrap;">
+                <span class="badge badge-primary">${esc(m.role)}</span>
+                <span class="badge badge-neutral">${m.gender === 'F' ? 'Sœur' : 'Frère'}</span>
+                ${m.notes ? `<span class="text-sm text-muted">${esc(m.notes)}</span>` : ''}
+              </div>
+            </div>
+          `).join('') : `<div class="empty-state"><strong>Aucun membre trouvé</strong>Ajoutez un membre avec le bouton ci-dessous.</div>`;
+
+          const body = `
+            <div class="filter-bar">
+              <input type="text" id="mSearchInput" placeholder="Rechercher un nom, téléphone..." value="${esc(memberSearch)}" />
+              <select id="mGroupFilter">
+                <option value="">Tous les groupes</option>
+                ${GROUPS.map(g => `<option value="${esc(g)}" ${memberGroupFilter === g ? 'selected' : ''}>${esc(g)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="item-list">${listHtml}</div>
+          `;
+          openModal(
+            `Membres de l'assemblée (${state.members.length})`,
+            body,
+            `<button class="btn btn-secondary" id="mClose">Fermer</button>
+             <button class="btn btn-primary" id="mAddNew">+ Nouveau membre</button>`
+          );
+
+          document.getElementById('mClose').addEventListener('click', closeModal);
+          document.getElementById('mAddNew').addEventListener('click', () => openMemberFormModal());
+          document.getElementById('mSearchInput').addEventListener('input', (e) => {
+            memberSearch = e.target.value;
+            renderList();
+            const inp = document.getElementById('mSearchInput');
+            if (inp) { inp.focus(); inp.setSelectionRange(memberSearch.length, memberSearch.length); }
+          });
+          document.getElementById('mGroupFilter').addEventListener('change', (e) => {
+            memberGroupFilter = e.target.value;
+            renderList();
+          });
+          modalBody.querySelectorAll('[data-edit-member]').forEach(b => {
+            b.addEventListener('click', () => openMemberFormModal(b.dataset.editMember));
+          });
+          modalBody.querySelectorAll('[data-del-member]').forEach(b => {
+            b.addEventListener('click', () => {
+              const mem = getMember(b.dataset.delMember);
+              if (!mem) return;
+              confirmDialog('Supprimer ce membre ?', `Voulez-vous retirer « ${mem.name} » de la liste locale ?`, () => {
+                state.members = state.members.filter(x => x.id !== mem.id);
+                saveState();
+                renderCurrentPage();
+                toast('Membre supprimé.');
+                openMembersListModal();
+              });
+            });
+          });
+        };
+        renderList();
+      }
+
+      function openMemberFormModal(memberId) {
+        const existing = memberId ? getMember(memberId) : null;
+        const m = existing || { name: '', gender: 'H', role: 'Proclamateur', group: 'Groupe 1', phone: '', notes: '' };
+        const body = `
+          <div class="form-grid cols-2">
+            <div class="form-group" style="grid-column: 1 / -1;">
+              <label for="mfName">Nom complet *</label>
+              <input type="text" id="mfName" value="${esc(m.name)}" placeholder="Ex. Pierre Ndayishimiye" />
+            </div>
+            <div class="form-group">
+              <label for="mfGender">Frère / Sœur</label>
+              <select id="mfGender">
+                <option value="H" ${m.gender === 'H' ? 'selected' : ''}>Frère</option>
+                <option value="F" ${m.gender === 'F' ? 'selected' : ''}>Sœur</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="mfRole">Attribution / Statut</label>
+              <select id="mfRole">
+                ${MEMBER_ROLES.map(r => `<option value="${esc(r)}" ${m.role === r ? 'selected' : ''}>${esc(r)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="mfGroup">Groupe de prédication</label>
+              <select id="mfGroup">
+                ${GROUPS.map(g => `<option value="${esc(g)}" ${m.group === g ? 'selected' : ''}>${esc(g)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="mfPhone">Téléphone</label>
+              <input type="tel" id="mfPhone" value="${esc(m.phone)}" placeholder="+257 79 ..." />
+            </div>
+            <div class="form-group" style="grid-column: 1 / -1;">
+              <label for="mfNotes">Notes / Responsabilités</label>
+              <textarea id="mfNotes" placeholder="Ex. Sonorisation, accueil, disponibilité...">${esc(m.notes)}</textarea>
+            </div>
+          </div>
+        `;
+        openModal(
+          existing ? 'Modifier le membre' : 'Ajouter un membre de l\'assemblée',
+          body,
+          `<button class="btn btn-secondary" id="mfCancel">Annuler</button>
+           <button class="btn btn-primary" id="mfSave">${existing ? 'Enregistrer' : 'Ajouter'}</button>`
+        );
+        document.getElementById('mfCancel').addEventListener('click', closeModal);
+        document.getElementById('mfSave').addEventListener('click', () => {
+          const name = document.getElementById('mfName').value.trim();
+          if (!name) { toast('Veuillez saisir le nom complet.', 'error'); return; }
+          const payload = {
+            id: existing ? existing.id : uid('m'),
+            name,
+            gender: document.getElementById('mfGender').value,
+            role: document.getElementById('mfRole').value,
+            group: document.getElementById('mfGroup').value,
+            phone: document.getElementById('mfPhone').value.trim(),
+            notes: document.getElementById('mfNotes').value.trim()
+          };
+          if (existing) {
+            const idx = state.members.findIndex(x => x.id === existing.id);
+            if (idx >= 0) state.members[idx] = payload;
+            toast('Membre mis à jour.', 'success');
+          } else {
+            state.members.unshift(payload);
+            toast('Membre ajouté à l\'assemblée.', 'success');
+          }
+          saveState();
+          closeModal();
+          renderCurrentPage();
+        });
+      }
+
+      document.getElementById('btnQuickAddMember').addEventListener('click', () => openMemberFormModal());
+      document.getElementById('btnOpenMembers').addEventListener('click', () => openMembersListModal());
+
+      // ========================
+      // HOME PAGE
+      // ========================
+      function computeAccountsBalance() {
+        let rec = 0, dep = 0;
+        state.accounts.forEach(a => {
+          if (a.type === 'recette') rec += Number(a.amount) || 0;
+          else dep += Number(a.amount) || 0;
+        });
+        return { rec, dep, balance: rec - dep };
+      }
+
+      function renderHome() {
+        const el = document.getElementById('page-home');
+        const activeWeek = state.weeks.find(w => w.id === currentWeekId) || state.weeks[0];
+        const totalParts = activeWeek ? activeWeek.parts.length : 0;
+        const assignedParts = activeWeek ? activeWeek.parts.filter(p => p.memberId).length : 0;
+        const pendingTasks = state.elderTasks.filter(t => t.status !== 'Terminé').length;
+        const terrInProgress = state.territories.filter(t => t.status === 'En cours' || t.status === 'Attribué').length;
+        const acc = computeAccountsBalance();
+        const eldersCount = state.members.filter(m => m.role === 'Ancien').length;
+
+        el.innerHTML = `
+          <div class="hero-card">
+            <div class="flex items-center justify-between" style="gap:8px;flex-wrap:wrap;">
+              <div>
+                <h2 class="hero-title">${esc(state.congregationName)}</h2>
+                <p class="hero-sub">Gestion complète hors ligne • Toutes vos données restent sur cet appareil</p>
+              </div>
+              <span class="offline-pill"><span class="dot-green"></span> Hors ligne actif</span>
+            </div>
+            <div class="hero-stats">
+              <div class="hero-stat">
+                <div class="hero-stat-val">${state.members.length}</div>
+                <div class="hero-stat-lbl">Membres (${eldersCount} anciens)</div>
+              </div>
+              <div class="hero-stat">
+                <div class="hero-stat-val">${assignedParts}/${totalParts}</div>
+                <div class="hero-stat-lbl">Attributions semaine</div>
+              </div>
+              <div class="hero-stat">
+                <div class="hero-stat-val">${pendingTasks}</div>
+                <div class="hero-stat-lbl">Tâches anciens actives</div>
+              </div>
+              <div class="hero-stat">
+                <div class="hero-stat-val">${terrInProgress}/${state.territories.length}</div>
+                <div class="hero-stat-lbl">Territoires en cours</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card-header" style="margin-bottom:10px;">
+            <h3 class="card-title">Espaces des responsables</h3>
+            <span class="text-sm text-muted">Touchez un rôle pour ouvrir sa page</span>
+          </div>
+
+          <div class="role-grid">
+            <button class="role-card" data-goto="vie">
+              <div class="role-icon blue">
+                <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M8 14h8M8 18h5"/></svg>
+              </div>
+              <div class="role-info">
+                <div class="role-name">Resp. Réunion Vie Chrétienne</div>
+                <div class="role-desc">Programmer prière, joyaux, perles, lecture, démonstrations, vie chrétienne, étude biblique et prière finale.</div>
+                <div class="role-meta">
+                  <span class="badge badge-primary">${state.weeks.length} semaine(s)</span>
+                  <span class="badge badge-success">${assignedParts}/${totalParts} attribué(s)</span>
+                </div>
+              </div>
+            </button>
+
+            <button class="role-card" data-goto="coord">
+              <div class="role-icon teal">
+                <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+              </div>
+              <div class="role-info">
+                <div class="role-name">Coordinateur des Anciens</div>
+                <div class="role-desc">Réunions des anciens (ordres du jour), supervision sonorisation & accueil, suivi des tâches.</div>
+                <div class="role-meta">
+                  <span class="badge badge-info">${state.elderMeetings.length} réunion(s)</span>
+                  <span class="badge badge-warning">${pendingTasks} tâche(s) ouverte(s)</span>
+                </div>
+              </div>
+            </button>
+
+            <button class="role-card" data-goto="secretaire">
+              <div class="role-icon amber">
+                <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>
+              </div>
+              <div class="role-info">
+                <div class="role-name">Secrétaire & Comptabilité</div>
+                <div class="role-desc">Rapports mensuels, registres administratifs, supervision comptable et vérifications des comptes.</div>
+                <div class="role-meta">
+                  <span class="badge badge-success">Solde : ${formatMoney(acc.balance)}</span>
+                  <span class="badge badge-neutral">${state.monthlyReports.length} rapport(s)</span>
+                </div>
+              </div>
+            </button>
+
+            <button class="role-card" data-goto="service">
+              <div class="role-icon indigo">
+                <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>
+              </div>
+              <div class="role-info">
+                <div class="role-name">Responsable de Service</div>
+                <div class="role-desc">Rendez-vous de visite pour les groupes de prédication, attribution et progression des territoires.</div>
+                <div class="role-meta">
+                  <span class="badge badge-primary">${state.groupVisits.length} visite(s)</span>
+                  <span class="badge badge-info">${terrInProgress} territoire(s) actif(s)</span>
+                </div>
+              </div>
+            </button>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">Sauvegarde hors ligne & Paramètres</h3>
+                <p class="card-desc">Exportez vos données en fichier JSON pour les sauvegarder ou les transférer entre appareils.</p>
+              </div>
+            </div>
+            <div class="form-group mb-3">
+              <label for="congNameInput">Nom de l'assemblée locale</label>
+              <div class="flex gap-2">
+                <input type="text" id="congNameInput" value="${esc(state.congregationName)}" />
+                <button class="btn btn-primary btn-sm" id="btnSaveCongName">OK</button>
+              </div>
+            </div>
+            <div class="form-group mb-3">
+              <label for="currencyInput">Devise utilisée (affichée dans la comptabilité)</label>
+              <div class="flex gap-2">
+                <input type="text" id="currencyInput" value="${esc(state.currency || 'FBU')}" maxlength="6" />
+                <button class="btn btn-primary btn-sm" id="btnSaveCurrency">OK</button>
+              </div>
+            </div>
+            <div class="flex gap-2" style="flex-wrap:wrap;">
+              <button class="btn btn-soft btn-sm" id="btnExportJson">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                Exporter JSON
+              </button>
+              <button class="btn btn-secondary btn-sm" id="btnImportJson">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                Importer JSON
+              </button>
+              <button class="btn btn-secondary btn-sm" data-action="view-members">
+                Gérer les membres (${state.members.length})
+              </button>
+              <button class="btn btn-secondary btn-sm" id="btnChangeCode">🔑 Changer le code d'accès</button>
+              <button class="btn btn-danger btn-sm" id="btnResetDemo">Tout effacer</button>
+            </div>
+          </div>
+        `;
+
+        bindCommonActions(el);
+        el.querySelectorAll('[data-goto]').forEach(btn => {
+          btn.addEventListener('click', () => navigateTo(btn.dataset.goto));
+        });
+        document.getElementById('btnSaveCongName').addEventListener('click', () => {
+          const val = document.getElementById('congNameInput').value.trim();
+          if (!val) return;
+          state.congregationName = val;
+          saveState();
+          renderHome();
+          updateGlobalHeader();
+          toast('Nom de l\'assemblée mis à jour.', 'success');
+        });
+        document.getElementById('btnSaveCurrency').addEventListener('click', () => {
+          const val = document.getElementById('currencyInput').value.trim().toUpperCase();
+          state.currency = val || 'FBU';
+          saveState();
+          renderHome();
+          toast('Devise enregistrée : ' + state.currency + '.', 'success');
+        });
+        document.getElementById('btnChangeCode').addEventListener('click', () => {
+          Security.changeCodeFlow();
+        });
+        document.getElementById('btnExportJson').addEventListener('click', exportDataJson);
+        document.getElementById('btnImportJson').addEventListener('click', () => {
+          document.getElementById('importFileInput').click();
+        });
+        document.getElementById('btnResetDemo').addEventListener('click', () => {
+          confirmDialog('Effacer toutes les données ?', 'Une sauvegarde JSON de vos données actuelles sera téléchargée automatiquement avant la suppression.', () => {
+            downloadBlob('sauvegarde-avant-suppression-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify(state, null, 2));
+            state = getDefaultData();
+            currentWeekId = null;
+            saveState();
+            renderCurrentPage();
+            toast('Données effacées. Sauvegarde téléchargée.', 'success');
+          }, 'Tout effacer');
+        });
+      }
+
+      function exportDataJson() {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'assemblee-locale-sauvegarde.json';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        toast('Sauvegarde JSON exportée.', 'success');
+      }
+
+      function downloadBlob(filename, text) {
+        const blob = new Blob([text], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      if (!window.__importBound) {
+        window.__importBound = true;
+      document.getElementById('importFileInput').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(reader.result);
+            if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.members)) {
+              toast('Fichier JSON invalide : structure non reconnue.', 'error');
+              return;
+            }
+            // Sécurité : télécharge une sauvegarde des données actuelles avant de remplacer
+            downloadBlob('sauvegarde-avant-import-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify(state, null, 2));
+            state = normalizeState(parsed);
+            currentWeekId = state.weeks[0] ? state.weeks[0].id : null;
+            saveState();
+            renderCurrentPage();
+            toast('Sauvegarde importée. Une copie de vos anciennes données a été téléchargée.', 'success');
+          } catch (err) {
+            toast('Erreur lors de la lecture du fichier JSON.', 'error');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+      }
+
+      // ========================
+      // PAGE 1: VIE CHRÉTIENNE
+      // ========================
+      function renderVie() {
+        const el = document.getElementById('page-vie');
+        if (!state.weeks.find(w => w.id === currentWeekId)) {
+          currentWeekId = state.weeks[0] ? state.weeks[0].id : null;
+        }
+        const week = state.weeks.find(w => w.id === currentWeekId);
+
+        const groupMeta = [
+          { key: 'general', label: 'Ouverture & Conclusion', cls: 'general' },
+          { key: 'joyaux', label: 'Joyaux de la Parole de Dieu', cls: 'joyaux' },
+          { key: 'ministere', label: 'Applique-toi au ministère (Démonstrations)', cls: 'ministere' },
+          { key: 'vie', label: 'Vie chrétienne & Étude biblique', cls: 'vie' }
+        ];
+
+        let partsHtml = '';
+        if (week) {
+          groupMeta.forEach(gm => {
+            const list = week.parts.filter(p => p.category === gm.key);
+            partsHtml += `<div class="part-group-title ${gm.cls}"><span>${esc(gm.label)}</span><span>${list.length}</span></div>`;
+            if (!list.length) {
+              partsHtml += `<div class="text-sm text-muted mb-2" style="padding:0 6px;">Aucune partie dans cette section.</div>`;
+            } else {
+              list.forEach(p => {
+                const isDemo = p.category === 'ministere';
+                partsHtml += `
+                  <div class="assign-row">
+                    <div class="assign-top">
+                      <div>
+                        <div class="assign-label">${esc(p.title)} <span class="badge badge-neutral" style="margin-left:4px;">${esc(p.duration || '—')}</span></div>
+                        ${p.theme ? `<div class="assign-theme">${esc(p.theme)}</div>` : ''}
+                      </div>
+                      <div class="flex items-center gap-1">
+                        ${statusBadge(p.status)}
+                        <button class="btn btn-secondary btn-icon btn-sm" data-edit-part="${esc(p.id)}" title="Modifier la partie">
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                        </button>
+                      </div>
+                    </div>
+                    <div class="assign-controls ${isDemo ? 'pair' : ''}">
+                      <select data-assign-member="${esc(p.id)}">
+                        ${memberOptionsHtml(p.memberId, isDemo ? '— Titulaire —' : '— Attribuer un membre —')}
+                      </select>
+                      ${isDemo ? `
+                        <select data-assign-partner="${esc(p.id)}">
+                          ${memberOptionsHtml(p.partnerId, '— Interlocuteur / Aide —')}
+                        </select>
+                      ` : ''}
+                      <select data-assign-status="${esc(p.id)}">
+                        <option value="unassigned" ${p.status === 'unassigned' ? 'selected' : ''}>Non attribué</option>
+                        <option value="pending" ${p.status === 'pending' ? 'selected' : ''}>En attente</option>
+                        <option value="confirmed" ${p.status === 'confirmed' ? 'selected' : ''}>Confirmé</option>
+                      </select>
+                    </div>
+                  </div>
+                `;
+              });
+            }
+          });
+        }
+
+        const total = week ? week.parts.length : 0;
+        const confirmed = week ? week.parts.filter(p => p.status === 'confirmed').length : 0;
+        const assigned = week ? week.parts.filter(p => p.memberId).length : 0;
+
+        el.innerHTML = `
+          ${renderRoleMemberBanner('Responsable Vie Chrétienne')}
+
+          <div class="stats-grid">
+            <div class="stat-box"><div class="stat-val">${total}</div><div class="stat-lbl">Parties cette semaine</div></div>
+            <div class="stat-box"><div class="stat-val success">${confirmed}</div><div class="stat-lbl">Confirmées</div></div>
+            <div class="stat-box"><div class="stat-val warning">${total - assigned}</div><div class="stat-lbl">À attribuer</div></div>
+            <div class="stat-box"><div class="stat-val">${state.weeks.length}</div><div class="stat-lbl">Semaines programmées</div></div>
+          </div>
+
+          <div class="week-bar">
+            <div class="week-select-wrap">
+              ${state.weeks.length ? `<select id="weekSelector">
+                ${state.weeks.map(w => `<option value="${esc(w.id)}" ${w.id === currentWeekId ? 'selected' : ''}>${esc(w.label)}</option>`).join('')}
+              </select>` : `<span class="text-sm text-muted">Aucune semaine créée</span>`}
+            </div>
+            <div class="flex gap-2" style="flex-wrap:wrap;">
+              <button class="btn btn-primary btn-sm" id="btnNewWeek">+ Semaine</button>
+              ${week ? `<button class="btn btn-soft btn-sm" id="btnAddPart">+ Partie</button>` : ''}
+              ${week ? `<button class="btn btn-secondary btn-sm" id="btnExportWeek">Résumé</button>` : ''}
+            </div>
+          </div>
+
+          ${week ? `
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3 class="card-title">${esc(week.label)}</h3>
+                  <p class="card-desc">Date : ${formatDateFr(week.date)} • Lecture : <strong>${esc(week.bibleReading || 'À définir')}</strong></p>
+                </div>
+                <button class="btn btn-danger btn-sm" id="btnDelWeek">Supprimer</button>
+              </div>
+              ${partsHtml}
+            </div>
+          ` : `<div class="card empty-state"><strong>Aucune semaine programmée</strong>Cliquez sur « + Semaine » pour créer votre premier programme hebdomadaire.</div>`}
+        `;
+
+        bindCommonActions(el);
+
+        const ws = document.getElementById('weekSelector');
+        if (ws) ws.addEventListener('change', (e) => { currentWeekId = e.target.value; renderVie(); });
+
+        document.getElementById('btnNewWeek').addEventListener('click', openNewWeekModal);
+        const btnAddPart = document.getElementById('btnAddPart');
+        if (btnAddPart) btnAddPart.addEventListener('click', () => openPartModal(week, null));
+        const btnExportWeek = document.getElementById('btnExportWeek');
+        if (btnExportWeek) btnExportWeek.addEventListener('click', () => openWeekSummaryModal(week));
+        const btnDelWeek = document.getElementById('btnDelWeek');
+        if (btnDelWeek) {
+          btnDelWeek.addEventListener('click', () => {
+            confirmDialog('Supprimer cette semaine ?', `Supprimer le programme « ${week.label} » ?`, () => {
+              state.weeks = state.weeks.filter(w => w.id !== week.id);
+              currentWeekId = state.weeks[0] ? state.weeks[0].id : null;
+              saveState();
+              renderVie();
+              toast('Semaine supprimée.');
+            });
+          });
+        }
+
+        // Inline assignment dropdowns
+        el.querySelectorAll('[data-assign-member]').forEach(sel => {
+          sel.addEventListener('change', (e) => {
+            const part = week.parts.find(p => p.id === sel.dataset.assignMember);
+            if (!part) return;
+            part.memberId = e.target.value;
+            if (part.memberId && part.status === 'unassigned') part.status = 'pending';
+            if (!part.memberId) part.status = 'unassigned';
+            saveState();
+            renderVie();
+            toast('Attribution enregistrée.', 'success');
+          });
+        });
+        el.querySelectorAll('[data-assign-partner]').forEach(sel => {
+          sel.addEventListener('change', (e) => {
+            const part = week.parts.find(p => p.id === sel.dataset.assignPartner);
+            if (!part) return;
+            part.partnerId = e.target.value;
+            saveState();
+            toast('Interlocuteur mis à jour.', 'success');
+          });
+        });
+        el.querySelectorAll('[data-assign-status]').forEach(sel => {
+          sel.addEventListener('change', (e) => {
+            const part = week.parts.find(p => p.id === sel.dataset.assignStatus);
+            if (!part) return;
+            part.status = e.target.value;
+            saveState();
+            renderVie();
+          });
+        });
+        el.querySelectorAll('[data-edit-part]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const part = week.parts.find(p => p.id === btn.dataset.editPart);
+            if (part) openPartModal(week, part);
+          });
+        });
+      }
+
+      function openNewWeekModal() {
+        openModal(
+          'Nouvelle semaine de réunion',
+          `
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="nwLabel">Intitulé de la semaine *</label>
+              <input type="text" id="nwLabel" placeholder="Ex. Semaine du 4 au 10 Janvier 2027" />
+            </div>
+            <div class="form-grid cols-2">
+              <div class="form-group">
+                <label for="nwDate">Date de la réunion</label>
+                <input type="date" id="nwDate" value="2027-01-06" />
+              </div>
+              <div class="form-group">
+                <label for="nwReading">Lecture de la Bible</label>
+                <input type="text" id="nwReading" placeholder="Ex. Ésaïe 17-20" />
+              </div>
+            </div>
+            <div class="text-sm text-muted">Toutes les parties types (prière, joyaux, perles, lecture biblique, démonstrations, vie chrétienne, étude biblique, lecteur, prière finale) seront créées automatiquement.</div>
+          </div>
+          `,
+          `<button class="btn btn-secondary" id="nwCancel">Annuler</button>
+           <button class="btn btn-primary" id="nwSave">Créer la semaine</button>`
+        );
+        document.getElementById('nwCancel').addEventListener('click', closeModal);
+        document.getElementById('nwSave').addEventListener('click', () => {
+          const label = document.getElementById('nwLabel').value.trim();
+          if (!label) { toast('Saisissez un intitulé de semaine.', 'error'); return; }
+          const reading = document.getElementById('nwReading').value.trim();
+          const newWeek = {
+            id: uid('w'),
+            label,
+            date: document.getElementById('nwDate').value,
+            bibleReading: reading || 'À définir',
+            parts: [
+              { id: uid('p'), category: "general", title: "Prière d'ouverture", theme: "Introduction & cantique", duration: "5 min", memberId: "", partnerId: "", status: "unassigned" },
+              { id: uid('p'), category: "joyaux", title: "Joyaux de la Parole de Dieu", theme: "Discours principal", duration: "10 min", memberId: "", partnerId: "", status: "unassigned" },
+              { id: uid('p'), category: "joyaux", title: "Perles spirituelles", theme: reading || "Questions-réponses", duration: "10 min", memberId: "", partnerId: "", status: "unassigned" },
+              { id: uid('p'), category: "joyaux", title: "Lecture de la Bible", theme: reading || "Portion de la semaine", duration: "4 min", memberId: "", partnerId: "", status: "unassigned" },
+              { id: uid('p'), category: "ministere", title: "Démonstration 1 — Premier contact", theme: "Engager la conversation", duration: "3 min", memberId: "", partnerId: "", status: "unassigned" },
+              { id: uid('p'), category: "ministere", title: "Démonstration 2 — Nouvelle visite", theme: "Entretenir l'intérêt", duration: "4 min", memberId: "", partnerId: "", status: "unassigned" },
+              { id: uid('p'), category: "vie", title: "Vie chrétienne", theme: "Partie de la semaine", duration: "15 min", memberId: "", partnerId: "", status: "unassigned" },
+              { id: uid('p'), category: "vie", title: "Étude biblique de l'assemblée", theme: "Chapitre en cours", duration: "30 min", memberId: "", partnerId: "", status: "unassigned" },
+              { id: uid('p'), category: "vie", title: "Lecteur de l'étude biblique", theme: "Lecture des paragraphes", duration: "30 min", memberId: "", partnerId: "", status: "unassigned" },
+              { id: uid('p'), category: "general", title: "Prière finale", theme: "Conclusion & cantique", duration: "5 min", memberId: "", partnerId: "", status: "unassigned" }
+            ]
+          };
+          state.weeks.push(newWeek);
+          currentWeekId = newWeek.id;
+          saveState();
+          closeModal();
+          renderVie();
+          toast('Nouvelle semaine créée.', 'success');
+        });
+      }
+
+      function openPartModal(week, existing) {
+        const p = existing || { category: 'ministere', title: '', theme: '', duration: '5 min', memberId: '', partnerId: '', status: 'unassigned' };
+        openModal(
+          existing ? 'Modifier la partie' : 'Ajouter une partie / démonstration',
+          `
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="pfCat">Section</label>
+              <select id="pfCat">
+                <option value="general" ${p.category === 'general' ? 'selected' : ''}>Ouverture / Conclusion (Prière)</option>
+                <option value="joyaux" ${p.category === 'joyaux' ? 'selected' : ''}>Joyaux de la Parole de Dieu</option>
+                <option value="ministere" ${p.category === 'ministere' ? 'selected' : ''}>Applique-toi au ministère (Démonstration)</option>
+                <option value="vie" ${p.category === 'vie' ? 'selected' : ''}>Vie chrétienne & Étude biblique</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="pfTitle">Titre de l'attribution *</label>
+              <input type="text" id="pfTitle" value="${esc(p.title)}" placeholder="Ex. Démonstration 3 — Discours" />
+            </div>
+            <div class="form-grid cols-2">
+              <div class="form-group">
+                <label for="pfTheme">Thème / Versets</label>
+                <input type="text" id="pfTheme" value="${esc(p.theme)}" placeholder="Ex. Ésaïe 12:1-6" />
+              </div>
+              <div class="form-group">
+                <label for="pfDur">Durée</label>
+                <input type="text" id="pfDur" value="${esc(p.duration)}" placeholder="Ex. 5 min" />
+              </div>
+            </div>
+          </div>
+          `,
+          `${existing ? `<button class="btn btn-danger" id="pfDel" style="margin-right:auto;">Supprimer</button>` : ''}
+           <button class="btn btn-secondary" id="pfCancel">Annuler</button>
+           <button class="btn btn-primary" id="pfSave">Enregistrer</button>`
+        );
+        document.getElementById('pfCancel').addEventListener('click', closeModal);
+        const delBtn = document.getElementById('pfDel');
+        if (delBtn) {
+          delBtn.addEventListener('click', () => {
+            week.parts = week.parts.filter(x => x.id !== existing.id);
+            saveState();
+            closeModal();
+            renderVie();
+            toast('Partie supprimée.');
+          });
+        }
+        document.getElementById('pfSave').addEventListener('click', () => {
+          const title = document.getElementById('pfTitle').value.trim();
+          if (!title) { toast('Saisissez le titre.', 'error'); return; }
+          if (existing) {
+            existing.category = document.getElementById('pfCat').value;
+            existing.title = title;
+            existing.theme = document.getElementById('pfTheme').value.trim();
+            existing.duration = document.getElementById('pfDur').value.trim();
+          } else {
+            week.parts.push({
+              id: uid('p'),
+              category: document.getElementById('pfCat').value,
+              title,
+              theme: document.getElementById('pfTheme').value.trim(),
+              duration: document.getElementById('pfDur').value.trim() || '5 min',
+              memberId: '',
+              partnerId: '',
+              status: 'unassigned'
+            });
+          }
+          saveState();
+          closeModal();
+          renderVie();
+          toast('Programme mis à jour.', 'success');
+        });
+      }
+
+      function openWeekSummaryModal(week) {
+        let lines = [
+          `PROGRAMME — ${String(state.congregationName || 'ASSEMBLÉE LOCALE').toUpperCase()}`,
+          `${week.label} (${formatDateFr(week.date)})`,
+          `Lecture de la Bible : ${week.bibleReading}`,
+          ''
+        ];
+        week.parts.forEach(p => {
+          const main = getMemberName(p.memberId, 'Non attribué');
+          const partner = p.partnerId ? ' / ' + getMemberName(p.partnerId) : '';
+          lines.push(`• ${p.title} (${p.duration}) : ${main}${partner}`);
+        });
+        const text = lines.join('\n');
+        openModal(
+          'Résumé du programme',
+          `<div class="print-box" id="summaryText">${esc(text)}</div>`,
+          `<button class="btn btn-secondary" id="sumClose">Fermer</button>
+           <button class="btn btn-primary" id="sumCopy">Copier le texte</button>`
+        );
+        document.getElementById('sumClose').addEventListener('click', closeModal);
+        document.getElementById('sumCopy').addEventListener('click', () => {
+          copyTextFallback(text);
+        });
+      }
+
+      function copyTextFallback(text) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => toast('Texte copié.', 'success')).catch(() => execCopy(text));
+        } else {
+          execCopy(text);
+        }
+      }
+
+      function execCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          toast('Texte copié.', 'success');
+        } catch (e) {
+          toast('Impossible de copier.', 'error');
+        }
+        ta.remove();
+      }
+
+      // ========================
+      // PAGE 2: COORDINATEUR DES ANCIENS
+      // ========================
+      function renderCoord() {
+        const el = document.getElementById('page-coord');
+        const pendingTasks = state.elderTasks.filter(t => t.status !== 'Terminé').length;
+        const doneTasks = state.elderTasks.filter(t => t.status === 'Terminé').length;
+
+        let tabContent = '';
+        if (coordSubTab === 'meetings') {
+          tabContent = `
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">Réunions des anciens & Ordres du jour</h3>
+                <p class="card-desc">Planifiez vos réunions et suivez chaque point de l'ordre du jour.</p>
+              </div>
+              <button class="btn btn-primary btn-sm" id="btnAddMeeting">+ Réunion</button>
+            </div>
+            <div class="item-list">
+              ${state.elderMeetings.length ? state.elderMeetings.map(m => {
+                const doneCount = m.agenda.filter(a => a.done).length;
+                return `
+                  <div class="card" style="margin-bottom:0;background:var(--surface-alt);">
+                    <div class="item-row-top mb-2">
+                      <div>
+                        <div class="item-title">${esc(m.title)}</div>
+                        <div class="item-sub">${formatDateFr(m.date)} à ${esc(m.time || '—')} • ${esc(m.location || 'Salle du Royaume')}</div>
+                      </div>
+                      <div class="flex gap-1">
+                        <span class="badge badge-primary">${doneCount}/${m.agenda.length} fait(s)</span>
+                        <button class="btn btn-danger btn-icon btn-sm" data-del-meeting="${esc(m.id)}" title="Supprimer">
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+                        </button>
+                      </div>
+                    </div>
+                    ${m.notes ? `<div class="text-sm text-muted mb-2">${esc(m.notes)}</div>` : ''}
+                    <div class="item-list" style="gap:6px;">
+                      ${m.agenda.map(a => `
+                        <label class="check-item">
+                          <input type="checkbox" data-toggle-agenda="${esc(m.id)}|${esc(a.id)}" ${a.done ? 'checked' : ''} />
+                          <span class="check-text ${a.done ? 'done' : ''}">${esc(a.text)}</span>
+                        </label>
+                      `).join('')}
+                    </div>
+                    <div class="mt-2 flex gap-2">
+                      <button class="btn btn-soft btn-sm" data-add-agenda="${esc(m.id)}">+ Point à l'ordre du jour</button>
+                    </div>
+                  </div>
+                `;
+              }).join('') : `<div class="empty-state"><strong>Aucune réunion programmée</strong>Créez une réunion des anciens avec son ordre du jour.</div>`}
+            </div>
+          `;
+        } else if (coordSubTab === 'sound') {
+          tabContent = `
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">Supervision sonorisation & accueil</h3>
+                <p class="card-desc">Organisez les frères chargés du son, vidéo et accueil aux réunions.</p>
+              </div>
+              <button class="btn btn-primary btn-sm" id="btnAddSound">+ Programmer</button>
+            </div>
+            <div class="item-list">
+              ${state.soundAssignments.length ? state.soundAssignments.map(s => `
+                <div class="item-row">
+                  <div class="item-row-top">
+                    <div>
+                      <div class="item-title">${esc(s.meetingType)}</div>
+                      <div class="item-sub">Date : ${formatDateFr(s.date)}</div>
+                    </div>
+                    <div class="flex items-center gap-1">
+                      ${statusBadge(s.status)}
+                      <button class="btn btn-secondary btn-icon btn-sm" data-edit-sound="${esc(s.id)}">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                      </button>
+                      <button class="btn btn-danger btn-icon btn-sm" data-del-sound="${esc(s.id)}">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+                      </button>
+                    </div>
+                  </div>
+                  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:6px;font-size:12.5px;">
+                    <div><strong>Sonorisation :</strong> ${esc(getMemberName(s.soundId))}</div>
+                    <div><strong>Vidéo / Pupitre :</strong> ${esc(getMemberName(s.videoId))}</div>
+                    <div><strong>Accueil entrée :</strong> ${esc(getMemberName(s.entranceId))}</div>
+                    <div><strong>Accueil salle :</strong> ${esc(getMemberName(s.hallId))}</div>
+                  </div>
+                  ${s.notes ? `<div class="text-sm text-muted">Note : ${esc(s.notes)}</div>` : ''}
+                </div>
+              `).join('') : `<div class="empty-state"><strong>Aucune programmation</strong>Ajoutez une équipe sonorisation & accueil.</div>`}
+            </div>
+          `;
+        } else {
+          tabContent = `
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">Suivi des tâches des anciens</h3>
+                <p class="card-desc">Attribuez et suivez l'avancement des actions confiées aux anciens.</p>
+              </div>
+              <button class="btn btn-primary btn-sm" id="btnAddTask">+ Tâche</button>
+            </div>
+            <div class="item-list">
+              ${state.elderTasks.length ? state.elderTasks.map(t => `
+                <div class="item-row">
+                  <div class="item-row-top">
+                    <div>
+                      <div class="item-title" style="${t.status === 'Terminé' ? 'text-decoration:line-through;color:var(--text-muted);' : ''}">${esc(t.title)}</div>
+                      <div class="item-sub">Responsable : <strong>${esc(getMemberName(t.ownerId))}</strong> • Échéance : ${formatDateFr(t.dueDate)}</div>
+                    </div>
+                    <div class="flex items-center gap-1" style="flex-wrap:wrap;justify-content:flex-end;">
+                      ${statusBadge(t.priority)}
+                      ${statusBadge(t.status)}
+                    </div>
+                  </div>
+                  ${t.notes ? `<div class="text-sm text-muted">${esc(t.notes)}</div>` : ''}
+                  <div class="item-actions">
+                    <select data-task-status="${esc(t.id)}" style="max-width:160px;min-height:32px;padding:4px 8px;font-size:12px;">
+                      <option value="À faire" ${t.status === 'À faire' ? 'selected' : ''}>À faire</option>
+                      <option value="En cours" ${t.status === 'En cours' ? 'selected' : ''}>En cours</option>
+                      <option value="Terminé" ${t.status === 'Terminé' ? 'selected' : ''}>Terminé</option>
+                    </select>
+                    <button class="btn btn-danger btn-sm" data-del-task="${esc(t.id)}">Supprimer</button>
+                  </div>
+                </div>
+              `).join('') : `<div class="empty-state"><strong>Aucune tâche</strong>Ajoutez une tâche à suivre pour le collège des anciens.</div>`}
+            </div>
+          `;
+        }
+
+        el.innerHTML = `
+          ${renderRoleMemberBanner('Coordinateur des Anciens')}
+
+          <div class="stats-grid">
+            <div class="stat-box"><div class="stat-val">${state.elderMeetings.length}</div><div class="stat-lbl">Réunions prévues</div></div>
+            <div class="stat-box"><div class="stat-val">${state.soundAssignments.length}</div><div class="stat-lbl">Équipes son & accueil</div></div>
+            <div class="stat-box"><div class="stat-val warning">${pendingTasks}</div><div class="stat-lbl">Tâches en cours</div></div>
+            <div class="stat-box"><div class="stat-val success">${doneTasks}</div><div class="stat-lbl">Tâches terminées</div></div>
+          </div>
+
+          <div class="subtabs">
+            <button class="subtab-btn ${coordSubTab === 'meetings' ? 'active' : ''}" data-ctab="meetings">Réunions & Ordres du jour</button>
+            <button class="subtab-btn ${coordSubTab === 'sound' ? 'active' : ''}" data-ctab="sound">Sonorisation & Accueil</button>
+            <button class="subtab-btn ${coordSubTab === 'tasks' ? 'active' : ''}" data-ctab="tasks">Tâches des anciens</button>
+          </div>
+
+          <div class="card">${tabContent}</div>
+        `;
+
+        bindCommonActions(el);
+        el.querySelectorAll('[data-ctab]').forEach(b => {
+          b.addEventListener('click', () => { coordSubTab = b.dataset.ctab; renderCoord(); });
+        });
+
+        // Meetings actions
+        const btnAddMeeting = document.getElementById('btnAddMeeting');
+        if (btnAddMeeting) btnAddMeeting.addEventListener('click', openMeetingModal);
+        el.querySelectorAll('[data-toggle-agenda]').forEach(cb => {
+          cb.addEventListener('change', () => {
+            const [mid, aid] = cb.dataset.toggleAgenda.split('|');
+            const m = state.elderMeetings.find(x => x.id === mid);
+            const a = m && m.agenda.find(x => x.id === aid);
+            if (a) { a.done = cb.checked; saveState(); renderCoord(); }
+          });
+        });
+        el.querySelectorAll('[data-add-agenda]').forEach(b => {
+          b.addEventListener('click', () => {
+            const m = state.elderMeetings.find(x => x.id === b.dataset.addAgenda);
+            if (!m) return;
+            openModal(
+              'Ajouter un point à l\'ordre du jour',
+              `<div class="form-group"><label for="agText">Point à discuter *</label><input type="text" id="agText" placeholder="Ex. Organisation de la campagne spéciale" /></div>`,
+              `<button class="btn btn-secondary" id="agCancel">Annuler</button><button class="btn btn-primary" id="agSave">Ajouter</button>`
+            );
+            document.getElementById('agCancel').addEventListener('click', closeModal);
+            document.getElementById('agSave').addEventListener('click', () => {
+              const txt = document.getElementById('agText').value.trim();
+              if (!txt) return;
+              m.agenda.push({ id: uid('ag'), text: txt, done: false });
+              saveState();
+              closeModal();
+              renderCoord();
+              toast('Point ajouté.', 'success');
+            });
+          });
+        });
+        el.querySelectorAll('[data-del-meeting]').forEach(b => {
+          b.addEventListener('click', () => {
+            confirmDialog('Supprimer cette réunion ?', 'L\'ordre du jour associé sera également supprimé.', () => {
+              state.elderMeetings = state.elderMeetings.filter(x => x.id !== b.dataset.delMeeting);
+              saveState();
+              renderCoord();
+              toast('Réunion supprimée.');
+            });
+          });
+        });
+
+        // Sound actions
+        const btnAddSound = document.getElementById('btnAddSound');
+        if (btnAddSound) btnAddSound.addEventListener('click', () => openSoundModal(null));
+        el.querySelectorAll('[data-edit-sound]').forEach(b => {
+          b.addEventListener('click', () => openSoundModal(state.soundAssignments.find(x => x.id === b.dataset.editSound)));
+        });
+        el.querySelectorAll('[data-del-sound]').forEach(b => {
+          b.addEventListener('click', () => {
+            state.soundAssignments = state.soundAssignments.filter(x => x.id !== b.dataset.delSound);
+            saveState();
+            renderCoord();
+            toast('Programmation supprimée.');
+          });
+        });
+
+        // Tasks actions
+        const btnAddTask = document.getElementById('btnAddTask');
+        if (btnAddTask) btnAddTask.addEventListener('click', openTaskModal);
+        el.querySelectorAll('[data-task-status]').forEach(sel => {
+          sel.addEventListener('change', (e) => {
+            const t = state.elderTasks.find(x => x.id === sel.dataset.taskStatus);
+            if (t) { t.status = e.target.value; saveState(); renderCoord(); toast('Statut mis à jour.'); }
+          });
+        });
+        el.querySelectorAll('[data-del-task]').forEach(b => {
+          b.addEventListener('click', () => {
+            state.elderTasks = state.elderTasks.filter(x => x.id !== b.dataset.delTask);
+            saveState();
+            renderCoord();
+            toast('Tâche supprimée.');
+          });
+        });
+      }
+
+      function openMeetingModal() {
+        openModal(
+          'Programmer une réunion des anciens',
+          `
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="emTitle">Titre de la réunion *</label>
+              <input type="text" id="emTitle" placeholder="Ex. Réunion mensuelle des anciens" />
+            </div>
+            <div class="form-grid cols-2">
+              <div class="form-group"><label for="emDate">Date</label><input type="date" id="emDate" value="2026-12-27" /></div>
+              <div class="form-group"><label for="emTime">Heure</label><input type="time" id="emTime" value="15:00" /></div>
+            </div>
+            <div class="form-group"><label for="emLoc">Lieu</label><input type="text" id="emLoc" value="Salle du Royaume" /></div>
+            <div class="form-group"><label for="emAgenda">Points de l'ordre du jour (1 par ligne)</label><textarea id="emAgenda" placeholder="Besoins spirituels&#10;Programme de service&#10;Comptabilité"></textarea></div>
+            <div class="form-group"><label for="emNotes">Notes préparatoires</label><textarea id="emNotes"></textarea></div>
+          </div>
+          `,
+          `<button class="btn btn-secondary" id="emCancel">Annuler</button><button class="btn btn-primary" id="emSave">Créer</button>`
+        );
+        document.getElementById('emCancel').addEventListener('click', closeModal);
+        document.getElementById('emSave').addEventListener('click', () => {
+          const title = document.getElementById('emTitle').value.trim();
+          if (!title) { toast('Saisissez le titre.', 'error'); return; }
+          const lines = document.getElementById('emAgenda').value.split('\n').map(l => l.trim()).filter(Boolean);
+          state.elderMeetings.unshift({
+            id: uid('em'),
+            title,
+            date: document.getElementById('emDate').value,
+            time: document.getElementById('emTime').value,
+            location: document.getElementById('emLoc').value.trim(),
+            notes: document.getElementById('emNotes').value.trim(),
+            agenda: lines.length ? lines.map(t => ({ id: uid('ag'), text: t, done: false })) : [{ id: uid('ag'), text: "Prière et besoins de l'assemblée", done: false }]
+          });
+          saveState();
+          closeModal();
+          renderCoord();
+          toast('Réunion des anciens programmée.', 'success');
+        });
+      }
+
+      function openSoundModal(existing) {
+        const s = existing || { date: '2026-12-27', meetingType: 'Réunion publique & Tour de Garde', soundId: '', videoId: '', entranceId: '', hallId: '', status: 'pending', notes: '' };
+        openModal(
+          existing ? 'Modifier sonorisation & accueil' : 'Programmer sonorisation & accueil',
+          `
+          <div class="form-grid cols-2">
+            <div class="form-group"><label for="sfDate">Date</label><input type="date" id="sfDate" value="${esc(s.date)}" /></div>
+            <div class="form-group">
+              <label for="sfType">Réunion</label>
+              <select id="sfType">
+                <option value="Réunion publique & Tour de Garde" ${s.meetingType.includes('publique') ? 'selected' : ''}>Réunion publique & Tour de Garde</option>
+                <option value="Réunion Vie Chrétienne" ${s.meetingType.includes('Vie') ? 'selected' : ''}>Réunion Vie Chrétienne</option>
+                <option value="Réunion spéciale" ${s.meetingType.includes('spéciale') ? 'selected' : ''}>Réunion spéciale</option>
+              </select>
+            </div>
+            <div class="form-group"><label for="sfSound">Sonorisation / Micros</label><select id="sfSound">${memberOptionsHtml(s.soundId, '— Choisir —')}</select></div>
+            <div class="form-group"><label for="sfVideo">Vidéo / Pupitre</label><select id="sfVideo">${memberOptionsHtml(s.videoId, '— Choisir —')}</select></div>
+            <div class="form-group"><label for="sfEntrance">Accueil à l'entrée</label><select id="sfEntrance">${memberOptionsHtml(s.entranceId, '— Choisir —')}</select></div>
+            <div class="form-group"><label for="sfHall">Accueil dans la salle</label><select id="sfHall">${memberOptionsHtml(s.hallId, '— Choisir —')}</select></div>
+            <div class="form-group" style="grid-column:1/-1;">
+              <label for="sfStatus">Statut</label>
+              <select id="sfStatus">
+                <option value="pending" ${s.status === 'pending' ? 'selected' : ''}>En attente</option>
+                <option value="confirmed" ${s.status === 'confirmed' ? 'selected' : ''}>Confirmé</option>
+              </select>
+            </div>
+            <div class="form-group" style="grid-column:1/-1;"><label for="sfNotes">Consignes</label><textarea id="sfNotes">${esc(s.notes)}</textarea></div>
+          </div>
+          `,
+          `<button class="btn btn-secondary" id="sfCancel">Annuler</button><button class="btn btn-primary" id="sfSave">Enregistrer</button>`
+        );
+        document.getElementById('sfCancel').addEventListener('click', closeModal);
+        document.getElementById('sfSave').addEventListener('click', () => {
+          const payload = {
+            id: existing ? existing.id : uid('sa'),
+            date: document.getElementById('sfDate').value,
+            meetingType: document.getElementById('sfType').value,
+            soundId: document.getElementById('sfSound').value,
+            videoId: document.getElementById('sfVideo').value,
+            entranceId: document.getElementById('sfEntrance').value,
+            hallId: document.getElementById('sfHall').value,
+            status: document.getElementById('sfStatus').value,
+            notes: document.getElementById('sfNotes').value.trim()
+          };
+          if (existing) {
+            const idx = state.soundAssignments.findIndex(x => x.id === existing.id);
+            state.soundAssignments[idx] = payload;
+          } else {
+            state.soundAssignments.unshift(payload);
+          }
+          saveState();
+          closeModal();
+          renderCoord();
+          toast('Équipe sonorisation & accueil enregistrée.', 'success');
+        });
+      }
+
+      function openTaskModal() {
+        openModal(
+          'Nouvelle tâche pour les anciens',
+          `
+          <div class="form-grid">
+            <div class="form-group"><label for="tfTitle">Description de la tâche *</label><input type="text" id="tfTitle" placeholder="Ex. Organiser l'entretien de la salle" /></div>
+            <div class="form-grid cols-2">
+              <div class="form-group"><label for="tfOwner">Ancien responsable</label><select id="tfOwner">${memberOptionsHtml('', '— Choisir —', ['Ancien', 'Assistant ministériel'])}</select></div>
+              <div class="form-group"><label for="tfDue">Échéance</label><input type="date" id="tfDue" value="2026-12-30" /></div>
+            </div>
+            <div class="form-group">
+              <label for="tfPrio">Priorité</label>
+              <select id="tfPrio"><option value="Haute">Haute</option><option value="Moyenne" selected>Moyenne</option><option value="Basse">Basse</option></select>
+            </div>
+            <div class="form-group"><label for="tfNotes">Notes</label><textarea id="tfNotes"></textarea></div>
+          </div>
+          `,
+          `<button class="btn btn-secondary" id="tfCancel">Annuler</button><button class="btn btn-primary" id="tfSave">Ajouter</button>`
+        );
+        document.getElementById('tfCancel').addEventListener('click', closeModal);
+        document.getElementById('tfSave').addEventListener('click', () => {
+          const title = document.getElementById('tfTitle').value.trim();
+          if (!title) { toast('Saisissez une tâche.', 'error'); return; }
+          state.elderTasks.unshift({
+            id: uid('et'),
+            title,
+            ownerId: document.getElementById('tfOwner').value,
+            dueDate: document.getElementById('tfDue').value,
+            priority: document.getElementById('tfPrio').value,
+            status: 'À faire',
+            notes: document.getElementById('tfNotes').value.trim()
+          });
+          saveState();
+          closeModal();
+          renderCoord();
+          toast('Tâche ajoutée.', 'success');
+        });
+      }
+
+      // ========================
+      // PAGE 3: SECRÉTAIRE & COMPTABILITÉ
+      // ========================
+      function renderSecretaire() {
+        const el = document.getElementById('page-secretaire');
+        const acc = computeAccountsBalance();
+        const pendingReports = state.monthlyReports.filter(r => r.status !== 'Reçu').length;
+
+        let tabContent = '';
+        if (secSubTab === 'reports') {
+          const months = [...new Set(state.monthlyReports.map(r => r.month))].sort().reverse();
+          const totalHours = state.monthlyReports.reduce((s, r) => s + (Number(r.hours) || 0), 0);
+          const totalStudies = state.monthlyReports.reduce((s, r) => s + (Number(r.studies) || 0), 0);
+          tabContent = `
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">Rapports mensuels d'activité</h3>
+                <p class="card-desc">Total enregistré : <strong>${totalHours} h</strong> • <strong>${totalStudies} étude(s)</strong></p>
+              </div>
+              <button class="btn btn-primary btn-sm" id="btnAddReport">+ Rapport</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Mois</th>
+                    <th>Membre</th>
+                    <th>Rôle</th>
+                    <th>Heures</th>
+                    <th>Études</th>
+                    <th>Statut</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${state.monthlyReports.length ? state.monthlyReports.map(r => `
+                    <tr>
+                      <td>${esc(r.month)}</td>
+                      <td><strong>${esc(getMemberName(r.memberId))}</strong></td>
+                      <td>${esc(r.role)}</td>
+                      <td>${esc(r.hours)}</td>
+                      <td>${esc(r.studies)}</td>
+                      <td>${statusBadge(r.status)}</td>
+                      <td>
+                        <button class="btn btn-danger btn-icon btn-sm" data-del-report="${esc(r.id)}">
+                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+                        </button>
+                      </td>
+                    </tr>
+                  `).join('') : `<tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:18px;">Aucun rapport saisi.</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          `;
+        } else if (secSubTab === 'accounts') {
+          tabContent = `
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">Supervision de la comptabilité</h3>
+                <p class="card-desc">Recettes, dépenses et solde de l'assemblée locale.</p>
+              </div>
+              <div class="flex gap-2">
+                <button class="btn btn-primary btn-sm" id="btnAddAccount">+ Opération</button>
+                <button class="btn btn-soft btn-sm" id="btnAddAudit">+ Vérification</button>
+              </div>
+            </div>
+            <div class="stats-grid" style="grid-template-columns:repeat(3,1fr);">
+              <div class="stat-box"><div class="stat-val success" style="font-size:16px;">${formatMoney(acc.rec)}</div><div class="stat-lbl">Recettes</div></div>
+              <div class="stat-box"><div class="stat-val danger" style="font-size:16px;">${formatMoney(acc.dep)}</div><div class="stat-lbl">Dépenses</div></div>
+              <div class="stat-box"><div class="stat-val" style="font-size:16px;">${formatMoney(acc.balance)}</div><div class="stat-lbl">Solde actuel</div></div>
+            </div>
+            <div class="table-wrap mb-3">
+              <table>
+                <thead>
+                  <tr><th>Date</th><th>Type</th><th>Catégorie / Description</th><th>Montant</th><th></th></tr>
+                </thead>
+                <tbody>
+                  ${state.accounts.length ? state.accounts.map(a => `
+                    <tr>
+                      <td>${formatDateFr(a.date)}</td>
+                      <td><span class="badge ${a.type === 'recette' ? 'badge-success' : 'badge-danger'}">${a.type === 'recette' ? 'Recette' : 'Dépense'}</span></td>
+                      <td><strong>${esc(a.category)}</strong><div class="text-sm text-muted">${esc(a.description)}</div></td>
+                      <td style="font-weight:700;color:${a.type === 'recette' ? 'var(--success)' : 'var(--danger)'};">${a.type === 'recette' ? '+' : '-'}${formatMoney(a.amount)}</td>
+                      <td><button class="btn btn-danger btn-icon btn-sm" data-del-acc="${esc(a.id)}">✕</button></td>
+                    </tr>
+                  `).join('') : `<tr><td colspan="5" style="text-align:center;padding:16px;color:var(--text-muted);">Aucune opération enregistrée.</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+            <h4 style="margin:14px 0 8px;font-size:14px;">Vérifications (audits) mensuelles</h4>
+            <div class="item-list">
+              ${state.audits.length ? state.audits.map(au => `
+                <div class="item-row">
+                  <div class="item-row-top">
+                    <div>
+                      <div class="item-title">Période : ${esc(au.period)}</div>
+                      <div class="item-sub">Vérificateur : ${esc(getMemberName(au.auditorId))} • Date : ${formatDateFr(au.date)}</div>
+                    </div>
+                    <div class="flex items-center gap-1">
+                      ${statusBadge(au.status)}
+                      <button class="btn btn-secondary btn-sm" data-toggle-audit="${esc(au.id)}">${au.status === 'Vérifié' ? 'Rouvrir' : 'Valider'}</button>
+                    </div>
+                  </div>
+                  ${au.notes ? `<div class="text-sm text-muted">${esc(au.notes)}</div>` : ''}
+                </div>
+              `).join('') : `<div class="empty-state"><strong>Aucune vérification enregistrée</strong>Cliquez sur « + Vérification » pour planifier un audit mensuel.</div>`}
+            </div>
+          `;
+        } else {
+          tabContent = `
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">Registres & Tâches administratives</h3>
+                <p class="card-desc">Courriers, fiches S-21, recommandations et envois au bureau.</p>
+              </div>
+              <button class="btn btn-primary btn-sm" id="btnAddSecAdmin">+ Suivi</button>
+            </div>
+            <div class="item-list">
+              ${state.secretaryAdmin.length ? state.secretaryAdmin.map(item => `
+                <div class="item-row">
+                  <div class="item-row-top">
+                    <div>
+                      <div class="item-title">${esc(item.title)}</div>
+                      <div class="item-sub">${esc(item.category)} • Échéance : ${formatDateFr(item.dueDate)}</div>
+                    </div>
+                    <div class="flex items-center gap-1">
+                      ${statusBadge(item.status)}
+                      <button class="btn btn-danger btn-icon btn-sm" data-del-sadmin="${esc(item.id)}">✕</button>
+                    </div>
+                  </div>
+                  ${item.notes ? `<div class="text-sm text-muted">${esc(item.notes)}</div>` : ''}
+                  <div class="item-actions">
+                    <select data-sadmin-status="${esc(item.id)}" style="max-width:160px;min-height:32px;padding:4px 8px;font-size:12px;">
+                      <option value="À faire" ${item.status === 'À faire' ? 'selected' : ''}>À faire</option>
+                      <option value="En cours" ${item.status === 'En cours' ? 'selected' : ''}>En cours</option>
+                      <option value="Terminé" ${item.status === 'Terminé' ? 'selected' : ''}>Terminé</option>
+                    </select>
+                  </div>
+                </div>
+              `).join('') : `<div class="empty-state"><strong>Aucun suivi administratif</strong>Cliquez sur « + Suivi » pour ajouter une tâche ou un registre.</div>`}
+            </div>
+          `;
+        }
+
+        el.innerHTML = `
+          ${renderRoleMemberBanner('Secrétaire de l\'Assemblée')}
+
+          <div class="stats-grid">
+            <div class="stat-box"><div class="stat-val">${state.monthlyReports.length}</div><div class="stat-lbl">Rapports enregistrés</div></div>
+            <div class="stat-box"><div class="stat-val warning">${pendingReports}</div><div class="stat-lbl">Rapports en attente</div></div>
+            <div class="stat-box"><div class="stat-val success" style="font-size:16px;">${formatMoney(acc.balance)}</div><div class="stat-lbl">Solde comptable</div></div>
+            <div class="stat-box"><div class="stat-val">${state.secretaryAdmin.filter(x => x.status !== 'Terminé').length}</div><div class="stat-lbl">Suivis admin ouverts</div></div>
+          </div>
+
+          <div class="subtabs">
+            <button class="subtab-btn ${secSubTab === 'reports' ? 'active' : ''}" data-stab="reports">Rapports mensuels</button>
+            <button class="subtab-btn ${secSubTab === 'accounts' ? 'active' : ''}" data-stab="accounts">Comptabilité & Audits</button>
+            <button class="subtab-btn ${secSubTab === 'admin' ? 'active' : ''}" data-stab="admin">Registres & Courriers</button>
+          </div>
+
+          <div class="card">${tabContent}</div>
+        `;
+
+        bindCommonActions(el);
+        el.querySelectorAll('[data-stab]').forEach(b => {
+          b.addEventListener('click', () => { secSubTab = b.dataset.stab; renderSecretaire(); });
+        });
+
+        const btnAddReport = document.getElementById('btnAddReport');
+        if (btnAddReport) btnAddReport.addEventListener('click', openReportModal);
+        el.querySelectorAll('[data-del-report]').forEach(b => {
+          b.addEventListener('click', () => {
+            state.monthlyReports = state.monthlyReports.filter(x => x.id !== b.dataset.delReport);
+            saveState(); renderSecretaire(); toast('Rapport supprimé.');
+          });
+        });
+
+        const btnAddAccount = document.getElementById('btnAddAccount');
+        if (btnAddAccount) btnAddAccount.addEventListener('click', openAccountModal);
+        const btnAddAudit = document.getElementById('btnAddAudit');
+        if (btnAddAudit) btnAddAudit.addEventListener('click', openAuditModal);
+        el.querySelectorAll('[data-del-acc]').forEach(b => {
+          b.addEventListener('click', () => {
+            state.accounts = state.accounts.filter(x => x.id !== b.dataset.delAcc);
+            saveState(); renderSecretaire(); toast('Opération supprimée.');
+          });
+        });
+        el.querySelectorAll('[data-toggle-audit]').forEach(b => {
+          b.addEventListener('click', () => {
+            const au = state.audits.find(x => x.id === b.dataset.toggleAudit);
+            if (au) { au.status = au.status === 'Vérifié' ? 'En attente' : 'Vérifié'; saveState(); renderSecretaire(); }
+          });
+        });
+
+        const btnAddSecAdmin = document.getElementById('btnAddSecAdmin');
+        if (btnAddSecAdmin) btnAddSecAdmin.addEventListener('click', openSecAdminModal);
+        el.querySelectorAll('[data-sadmin-status]').forEach(sel => {
+          sel.addEventListener('change', (e) => {
+            const it = state.secretaryAdmin.find(x => x.id === sel.dataset.sadminStatus);
+            if (it) { it.status = e.target.value; saveState(); renderSecretaire(); }
+          });
+        });
+        el.querySelectorAll('[data-del-sadmin]').forEach(b => {
+          b.addEventListener('click', () => {
+            state.secretaryAdmin = state.secretaryAdmin.filter(x => x.id !== b.dataset.delSadmin);
+            saveState(); renderSecretaire(); toast('Suivi supprimé.');
+          });
+        });
+      }
+
+      function openReportModal() {
+        openModal(
+          'Enregistrer un rapport mensuel',
+          `
+          <div class="form-grid cols-2">
+            <div class="form-group"><label for="rfMonth">Mois</label><input type="month" id="rfMonth" value="2026-12" /></div>
+            <div class="form-group"><label for="rfMember">Membre *</label><select id="rfMember">${memberOptionsHtml('', '— Choisir —')}</select></div>
+            <div class="form-group"><label for="rfRole">Catégorie</label><select id="rfRole">${MEMBER_ROLES.map(r => `<option value="${esc(r)}">${esc(r)}</option>`).join('')}</select></div>
+            <div class="form-group"><label for="rfStatus">Statut</label><select id="rfStatus"><option value="Reçu">Reçu</option><option value="En attente">En attente</option></select></div>
+            <div class="form-group"><label for="rfHours">Heures</label><input type="number" id="rfHours" min="0" value="0" /></div>
+            <div class="form-group"><label for="rfStudies">Études bibliques</label><input type="number" id="rfStudies" min="0" value="0" /></div>
+          </div>
+          `,
+          `<button class="btn btn-secondary" id="rfCancel">Annuler</button><button class="btn btn-primary" id="rfSave">Enregistrer</button>`
+        );
+        document.getElementById('rfCancel').addEventListener('click', closeModal);
+        document.getElementById('rfSave').addEventListener('click', () => {
+          const memberId = document.getElementById('rfMember').value;
+          if (!memberId) { toast('Sélectionnez un membre.', 'error'); return; }
+          state.monthlyReports.unshift({
+            id: uid('mr'),
+            month: document.getElementById('rfMonth').value,
+            memberId,
+            role: document.getElementById('rfRole').value,
+            hours: Number(document.getElementById('rfHours').value) || 0,
+            studies: Number(document.getElementById('rfStudies').value) || 0,
+            status: document.getElementById('rfStatus').value
+          });
+          saveState(); closeModal(); renderSecretaire(); toast('Rapport enregistré.', 'success');
+        });
+      }
+
+      function openAccountModal() {
+        openModal(
+          'Nouvelle opération comptable',
+          `
+          <div class="form-grid cols-2">
+            <div class="form-group"><label for="afType">Type</label><select id="afType"><option value="recette">Recette (Offrande)</option><option value="depense">Dépense</option></select></div>
+            <div class="form-group"><label for="afDate">Date</label><input type="date" id="afDate" value="2026-12-18" /></div>
+            <div class="form-group"><label for="afCat">Catégorie *</label><input type="text" id="afCat" placeholder="Ex. Offrandes locales / Entretien" /></div>
+            <div class="form-group"><label for="afAmount">Montant (FBU) *</label><input type="number" id="afAmount" min="0" placeholder="Ex. 50000" /></div>
+            <div class="form-group" style="grid-column:1/-1;"><label for="afDesc">Description / Référence</label><input type="text" id="afDesc" placeholder="Ex. Reçu n° 1205" /></div>
+          </div>
+          `,
+          `<button class="btn btn-secondary" id="afCancel">Annuler</button><button class="btn btn-primary" id="afSave">Enregistrer</button>`
+        );
+        document.getElementById('afCancel').addEventListener('click', closeModal);
+        document.getElementById('afSave').addEventListener('click', () => {
+          const cat = document.getElementById('afCat').value.trim();
+          const amount = Number(document.getElementById('afAmount').value);
+          if (!cat || !amount || amount <= 0) { toast('Saisissez une catégorie et un montant valide.', 'error'); return; }
+          state.accounts.unshift({
+            id: uid('ac'),
+            date: document.getElementById('afDate').value,
+            type: document.getElementById('afType').value,
+            category: cat,
+            amount,
+            description: document.getElementById('afDesc').value.trim()
+          });
+          saveState(); closeModal(); renderSecretaire(); toast('Opération comptable ajoutée.', 'success');
+        });
+      }
+
+      function openAuditModal() {
+        openModal(
+          'Planifier une vérification des comptes',
+          `
+          <div class="form-grid">
+            <div class="form-group"><label for="auPeriod">Période *</label><input type="text" id="auPeriod" placeholder="Ex. Janvier 2027" /></div>
+            <div class="form-grid cols-2">
+              <div class="form-group"><label for="auAuditor">Vérificateur</label><select id="auAuditor">${memberOptionsHtml('', '— Choisir —')}</select></div>
+              <div class="form-group"><label for="auDate">Date</label><input type="date" id="auDate" value="2027-01-05" /></div>
+            </div>
+            <div class="form-group"><label for="auNotes">Observations</label><textarea id="auNotes"></textarea></div>
+          </div>
+          `,
+          `<button class="btn btn-secondary" id="auCancel">Annuler</button><button class="btn btn-primary" id="auSave">Enregistrer</button>`
+        );
+        document.getElementById('auCancel').addEventListener('click', closeModal);
+        document.getElementById('auSave').addEventListener('click', () => {
+          const period = document.getElementById('auPeriod').value.trim();
+          if (!period) { toast('Saisissez la période.', 'error'); return; }
+          state.audits.unshift({
+            id: uid('au'),
+            period,
+            auditorId: document.getElementById('auAuditor').value,
+            date: document.getElementById('auDate').value,
+            status: 'En attente',
+            notes: document.getElementById('auNotes').value.trim()
+          });
+          saveState(); closeModal(); renderSecretaire(); toast('Vérification ajoutée.', 'success');
+        });
+      }
+
+      function openSecAdminModal() {
+        openModal(
+          'Ajouter un suivi administratif',
+          `
+          <div class="form-grid">
+            <div class="form-group"><label for="saTitle">Intitulé *</label><input type="text" id="saTitle" placeholder="Ex. Lettre de recommandation à envoyer" /></div>
+            <div class="form-grid cols-2">
+              <div class="form-group"><label for="saCat">Catégorie</label><select id="saCat"><option value="Rapport">Rapport</option><option value="Registre">Registre</option><option value="Courrier">Courrier</option><option value="Autre">Autre</option></select></div>
+              <div class="form-group"><label for="saDue">Échéance</label><input type="date" id="saDue" value="2026-12-30" /></div>
+            </div>
+            <div class="form-group"><label for="saNotes">Détails</label><textarea id="saNotes"></textarea></div>
+          </div>
+          `,
+          `<button class="btn btn-secondary" id="saCancel">Annuler</button><button class="btn btn-primary" id="saSave">Ajouter</button>`
+        );
+        document.getElementById('saCancel').addEventListener('click', closeModal);
+        document.getElementById('saSave').addEventListener('click', () => {
+          const title = document.getElementById('saTitle').value.trim();
+          if (!title) { toast('Saisissez un intitulé.', 'error'); return; }
+          state.secretaryAdmin.unshift({
+            id: uid('sad'),
+            title,
+            category: document.getElementById('saCat').value,
+            dueDate: document.getElementById('saDue').value,
+            status: 'À faire',
+            notes: document.getElementById('saNotes').value.trim()
+          });
+          saveState(); closeModal(); renderSecretaire(); toast('Suivi ajouté.', 'success');
+        });
+      }
+
+      // ========================
+      // PAGE 4: RESPONSABLE DE SERVICE
+      // ========================
+      function renderService() {
+        const el = document.getElementById('page-service');
+        const freeCount = state.territories.filter(t => t.status === 'Libre').length;
+        const activeCount = state.territories.filter(t => t.status === 'En cours' || t.status === 'Attribué').length;
+        const doneCount = state.territories.filter(t => t.status === 'Terminé').length;
+        const filteredTerr = state.territories.filter(t => !territoryStatusFilter || t.status === territoryStatusFilter);
+
+        let tabContent = '';
+        if (serviceSubTab === 'territories') {
+          tabContent = `
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">Attribution & évolution des territoires</h3>
+                <p class="card-desc">Attribuez un territoire à chaque membre et suivez sa progression.</p>
+              </div>
+              <button class="btn btn-primary btn-sm" id="btnAddTerritory">+ Territoire</button>
+            </div>
+            <div class="filter-bar">
+              <select id="tStatusFilter">
+                <option value="">Tous les statuts (${state.territories.length})</option>
+                <option value="Libre" ${territoryStatusFilter === 'Libre' ? 'selected' : ''}>Libre (${freeCount})</option>
+                <option value="En cours" ${territoryStatusFilter === 'En cours' ? 'selected' : ''}>En cours</option>
+                <option value="Attribué" ${territoryStatusFilter === 'Attribué' ? 'selected' : ''}>Attribué</option>
+                <option value="Terminé" ${territoryStatusFilter === 'Terminé' ? 'selected' : ''}>Terminé (${doneCount})</option>
+                <option value="À revoir" ${territoryStatusFilter === 'À revoir' ? 'selected' : ''}>À revoir</option>
+              </select>
+            </div>
+            <div class="item-list">
+              ${filteredTerr.length ? filteredTerr.map(t => {
+                const progCls = t.progress >= 100 ? 'done' : (t.progress < 30 ? 'warn' : '');
+                return `
+                  <div class="item-row">
+                    <div class="item-row-top">
+                      <div>
+                        <div class="item-title"><span class="badge badge-primary" style="margin-right:4px;">${esc(t.code)}</span> ${esc(t.name)}</div>
+                        <div class="item-sub">${esc(t.area || 'Secteur non précisé')} • Membre : <strong>${esc(getMemberName(t.memberId, 'Disponible'))}</strong></div>
+                      </div>
+                      <div class="flex items-center gap-1">
+                        ${statusBadge(t.status)}
+                        <button class="btn btn-secondary btn-icon btn-sm" data-edit-terr="${esc(t.id)}" title="Modifier / Suivre">
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                        </button>
+                      </div>
+                    </div>
+                    <div>
+                      <div class="flex justify-between text-sm mb-1" style="margin-bottom:4px;">
+                        <span class="text-muted">Progression</span>
+                        <strong>${t.progress}%</strong>
+                      </div>
+                      <div class="progress-wrap"><div class="progress-bar ${progCls}" style="width:${t.progress}%"></div></div>
+                    </div>
+                    <div class="flex items-center justify-between text-sm text-muted" style="flex-wrap:wrap;gap:6px;">
+                      <span>${t.assignedDate ? 'Attribué le ' + formatDateFr(t.assignedDate) : 'Non attribué'} ${t.dueDate ? '• Retour : ' + formatDateFr(t.dueDate) : ''}</span>
+                      <div class="flex gap-1">
+                        <button class="btn btn-soft btn-sm" data-bump-terr="${esc(t.id)}" data-val="25">+25%</button>
+                        <button class="btn btn-secondary btn-sm" data-bump-terr="${esc(t.id)}" data-val="100">Terminer</button>
+                      </div>
+                    </div>
+                    ${t.notes ? `<div class="text-sm text-muted">Note : ${esc(t.notes)}</div>` : ''}
+                  </div>
+                `;
+              }).join('') : `<div class="empty-state"><strong>Aucun territoire</strong>Ajoutez un territoire ou changez le filtre.</div>`}
+            </div>
+          `;
+        } else {
+          tabContent = `
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">Rendez-vous de visite des groupes</h3>
+                <p class="card-desc">Programmez vos visites dans chaque groupe de prédication.</p>
+              </div>
+              <button class="btn btn-primary btn-sm" id="btnAddVisit">+ Rendez-vous</button>
+            </div>
+            <div class="item-list">
+              ${state.groupVisits.length ? state.groupVisits.map(v => `
+                <div class="item-row">
+                  <div class="item-row-top">
+                    <div>
+                      <div class="item-title">${esc(v.group)} — ${formatDateFr(v.date)} à ${esc(v.time || '—')}</div>
+                      <div class="item-sub">Lieu : <strong>${esc(v.location)}</strong> • Conducteur : ${esc(getMemberName(v.leaderId))}</div>
+                    </div>
+                    <div class="flex items-center gap-1">
+                      ${statusBadge(v.status)}
+                      <button class="btn btn-danger btn-icon btn-sm" data-del-visit="${esc(v.id)}">✕</button>
+                    </div>
+                  </div>
+                  ${v.objective ? `<div class="text-sm text-muted">Objectif : ${esc(v.objective)}</div>` : ''}
+                  <div class="item-actions">
+                    <button class="btn btn-soft btn-sm" data-toggle-visit="${esc(v.id)}">${v.status === 'Terminé' ? 'Reprogrammer' : 'Marquer terminé'}</button>
+                  </div>
+                </div>
+              `).join('') : `<div class="empty-state"><strong>Aucune visite programmée</strong>Planifiez une visite de groupe de prédication.</div>`}
+            </div>
+          `;
+        }
+
+        el.innerHTML = `
+          ${renderRoleMemberBanner('Responsable de Service')}
+
+          <div class="stats-grid">
+            <div class="stat-box"><div class="stat-val">${state.territories.length}</div><div class="stat-lbl">Territoires totaux</div></div>
+            <div class="stat-box"><div class="stat-val warning">${activeCount}</div><div class="stat-lbl">En cours / Attribués</div></div>
+            <div class="stat-box"><div class="stat-val success">${doneCount}</div><div class="stat-lbl">Terminés</div></div>
+            <div class="stat-box"><div class="stat-val">${state.groupVisits.filter(v => v.status !== 'Terminé').length}</div><div class="stat-lbl">Visites à venir</div></div>
+          </div>
+
+          <div class="subtabs">
+            <button class="subtab-btn ${serviceSubTab === 'territories' ? 'active' : ''}" data-svtab="territories">Territoires (${state.territories.length})</button>
+            <button class="subtab-btn ${serviceSubTab === 'visits' ? 'active' : ''}" data-svtab="visits">Visites des groupes (${state.groupVisits.length})</button>
+          </div>
+
+          <div class="card">${tabContent}</div>
+        `;
+
+        bindCommonActions(el);
+        el.querySelectorAll('[data-svtab]').forEach(b => {
+          b.addEventListener('click', () => { serviceSubTab = b.dataset.svtab; renderService(); });
+        });
+
+        const tFilter = document.getElementById('tStatusFilter');
+        if (tFilter) tFilter.addEventListener('change', (e) => { territoryStatusFilter = e.target.value; renderService(); });
+
+        const btnAddTerritory = document.getElementById('btnAddTerritory');
+        if (btnAddTerritory) btnAddTerritory.addEventListener('click', () => openTerritoryModal(null));
+        el.querySelectorAll('[data-edit-terr]').forEach(b => {
+          b.addEventListener('click', () => openTerritoryModal(state.territories.find(x => x.id === b.dataset.editTerr)));
+        });
+        el.querySelectorAll('[data-bump-terr]').forEach(b => {
+          b.addEventListener('click', () => {
+            const t = state.territories.find(x => x.id === b.dataset.bumpTerr);
+            if (!t) return;
+            const val = Number(b.dataset.val);
+            t.progress = val === 100 ? 100 : Math.min(100, (Number(t.progress) || 0) + val);
+            t.status = t.progress >= 100 ? 'Terminé' : 'En cours';
+            saveState(); renderService(); toast(`Progression : ${t.progress}%`, 'success');
+          });
+        });
+
+        const btnAddVisit = document.getElementById('btnAddVisit');
+        if (btnAddVisit) btnAddVisit.addEventListener('click', openVisitModal);
+        el.querySelectorAll('[data-toggle-visit]').forEach(b => {
+          b.addEventListener('click', () => {
+            const v = state.groupVisits.find(x => x.id === b.dataset.toggleVisit);
+            if (v) { v.status = v.status === 'Terminé' ? 'Programmé' : 'Terminé'; saveState(); renderService(); }
+          });
+        });
+        el.querySelectorAll('[data-del-visit]').forEach(b => {
+          b.addEventListener('click', () => {
+            state.groupVisits = state.groupVisits.filter(x => x.id !== b.dataset.delVisit);
+            saveState(); renderService(); toast('Visite supprimée.');
+          });
+        });
+      }
+
+      function openTerritoryModal(existing) {
+        const t = existing || { code: 'T-0' + (state.territories.length + 1), name: '', area: '', memberId: '', assignedDate: '2026-12-18', dueDate: '', progress: 0, status: 'Libre', notes: '' };
+        openModal(
+          existing ? 'Modifier / Suivre le territoire' : 'Nouveau territoire',
+          `
+          <div class="form-grid cols-2">
+            <div class="form-group"><label for="trCode">Code *</label><input type="text" id="trCode" value="${esc(t.code)}" /></div>
+            <div class="form-group"><label for="trName">Nom du territoire *</label><input type="text" id="trName" value="${esc(t.name)}" placeholder="Ex. Quartier Nord" /></div>
+            <div class="form-group"><label for="trArea">Zone / Secteur</label><input type="text" id="trArea" value="${esc(t.area)}" /></div>
+            <div class="form-group"><label for="trMember">Attribué à</label><select id="trMember">${memberOptionsHtml(t.memberId, '— Non attribué —')}</select></div>
+            <div class="form-group"><label for="trAssigned">Date d'attribution</label><input type="date" id="trAssigned" value="${esc(t.assignedDate)}" /></div>
+            <div class="form-group"><label for="trDue">Retour prévu</label><input type="date" id="trDue" value="${esc(t.dueDate)}" /></div>
+            <div class="form-group">
+              <label for="trStatus">Statut</label>
+              <select id="trStatus">
+                <option value="Libre" ${t.status === 'Libre' ? 'selected' : ''}>Libre</option>
+                <option value="Attribué" ${t.status === 'Attribué' ? 'selected' : ''}>Attribué</option>
+                <option value="En cours" ${t.status === 'En cours' ? 'selected' : ''}>En cours</option>
+                <option value="Terminé" ${t.status === 'Terminé' ? 'selected' : ''}>Terminé</option>
+                <option value="À revoir" ${t.status === 'À revoir' ? 'selected' : ''}>À revoir</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="trProg">Évolution : <span id="trProgLbl">${t.progress}%</span></label>
+              <input type="range" id="trProg" min="0" max="100" step="5" value="${t.progress}" style="width:100%;accent-color:var(--primary);" />
+            </div>
+            <div class="form-group" style="grid-column:1/-1;"><label for="trNotes">Notes de terrain</label><textarea id="trNotes">${esc(t.notes)}</textarea></div>
+          </div>
+          `,
+          `${existing ? `<button class="btn btn-danger" id="trDel" style="margin-right:auto;">Supprimer</button>` : ''}
+           <button class="btn btn-secondary" id="trCancel">Annuler</button>
+           <button class="btn btn-primary" id="trSave">Enregistrer</button>`
+        );
+        document.getElementById('trProg').addEventListener('input', (e) => {
+          document.getElementById('trProgLbl').textContent = e.target.value + '%';
+        });
+        document.getElementById('trCancel').addEventListener('click', closeModal);
+        const delBtn = document.getElementById('trDel');
+        if (delBtn) {
+          delBtn.addEventListener('click', () => {
+            state.territories = state.territories.filter(x => x.id !== existing.id);
+            saveState(); closeModal(); renderService(); toast('Territoire supprimé.');
+          });
+        }
+        document.getElementById('trSave').addEventListener('click', () => {
+          const code = document.getElementById('trCode').value.trim();
+          const name = document.getElementById('trName').value.trim();
+          if (!code || !name) { toast('Saisissez le code et le nom.', 'error'); return; }
+          const memberId = document.getElementById('trMember').value;
+          const progress = Number(document.getElementById('trProg').value) || 0;
+          let status = document.getElementById('trStatus').value;
+          if (memberId && status === 'Libre') status = 'Attribué';
+          if (progress === 100) status = 'Terminé';
+          const payload = {
+            id: existing ? existing.id : uid('t'),
+            code,
+            name,
+            area: document.getElementById('trArea').value.trim(),
+            memberId,
+            assignedDate: memberId ? document.getElementById('trAssigned').value : '',
+            dueDate: document.getElementById('trDue').value,
+            progress,
+            status,
+            notes: document.getElementById('trNotes').value.trim()
+          };
+          if (existing) {
+            const idx = state.territories.findIndex(x => x.id === existing.id);
+            state.territories[idx] = payload;
+          } else {
+            state.territories.unshift(payload);
+          }
+          saveState(); closeModal(); renderService(); toast('Territoire enregistré.', 'success');
+        });
+      }
+
+      function openVisitModal() {
+        openModal(
+          'Programmer un rendez-vous de visite',
+          `
+          <div class="form-grid cols-2">
+            <div class="form-group"><label for="vfGroup">Groupe de prédication</label><select id="vfGroup">${GROUPS.map(g => `<option value="${esc(g)}">${esc(g)}</option>`).join('')}</select></div>
+            <div class="form-group"><label for="vfLeader">Responsable / Conducteur</label><select id="vfLeader">${memberOptionsHtml('', '— Choisir —')}</select></div>
+            <div class="form-group"><label for="vfDate">Date</label><input type="date" id="vfDate" value="2026-12-27" /></div>
+            <div class="form-group"><label for="vfTime">Heure</label><input type="time" id="vfTime" value="08:30" /></div>
+            <div class="form-group" style="grid-column:1/-1;"><label for="vfLoc">Lieu de rendez-vous *</label><input type="text" id="vfLoc" placeholder="Ex. Salle du Royaume / Carrefour" /></div>
+            <div class="form-group" style="grid-column:1/-1;"><label for="vfObj">Objectif / Notes</label><textarea id="vfObj" placeholder="Ex. Encouragement du groupe et prédication"></textarea></div>
+          </div>
+          `,
+          `<button class="btn btn-secondary" id="vfCancel">Annuler</button><button class="btn btn-primary" id="vfSave">Programmer</button>`
+        );
+        document.getElementById('vfCancel').addEventListener('click', closeModal);
+        document.getElementById('vfSave').addEventListener('click', () => {
+          const location = document.getElementById('vfLoc').value.trim();
+          if (!location) { toast('Saisissez un lieu de rendez-vous.', 'error'); return; }
+          state.groupVisits.unshift({
+            id: uid('gv'),
+            group: document.getElementById('vfGroup').value,
+            date: document.getElementById('vfDate').value,
+            time: document.getElementById('vfTime').value,
+            location,
+            leaderId: document.getElementById('vfLeader').value,
+            objective: document.getElementById('vfObj').value.trim(),
+            status: 'Programmé'
+          });
+          saveState(); closeModal(); renderService(); toast('Visite de groupe programmée.', 'success');
+        });
+      }
+
+      /* =========================================================
+         SÉCURITÉ — code d'accès haché (SHA-256 + sel) et verrouillage
+         ========================================================= */
+      const Security = (() => {
+        const HASH_KEY = 'al_access_hash_v1';
+        const SALT_KEY = 'al_access_salt_v1';
+        let mode = 'unlock';
+        let tempCode = '';
+        let idleTimer = null;
+
+        async function sha256(text) {
+          if (window.crypto && crypto.subtle) {
+            const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+            return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+          }
+          let h1 = 5381, h2 = 52711;
+          for (let i = 0; i < text.length; i++) {
+            h1 = ((h1 << 5) + h1 + text.charCodeAt(i)) >>> 0;
+            h2 = ((h2 << 6) - h2 + text.charCodeAt(i)) >>> 0;
+          }
+          return 'f' + h1.toString(16) + h2.toString(16);
+        }
+        function getSalt() {
+          let s = localStorage.getItem(SALT_KEY);
+          if (!s) {
+            s = (window.crypto && crypto.getRandomValues)
+              ? Array.from(crypto.getRandomValues(new Uint8Array(10))).map(b => b.toString(16).padStart(2, '0')).join('')
+              : String(Date.now()) + Math.random().toString(16).slice(2);
+            localStorage.setItem(SALT_KEY, s);
+          }
+          return s;
+        }
+        async function hashCode(code) { return sha256(getSalt() + '::' + code); }
+        const hasCode = () => !!localStorage.getItem(HASH_KEY);
+
+        const el = {
+          screen: document.getElementById('lockScreen'),
+          title: document.getElementById('lockTitle'),
+          sub: document.getElementById('lockSub'),
+          input: document.getElementById('lockCode'),
+          error: document.getElementById('lockError'),
+          ok: document.getElementById('lockOk'),
+          cancel: document.getElementById('lockCancel'),
+          dots: document.getElementById('lockDots'),
+          hint: document.getElementById('lockHint')
+        };
+
+        function renderDots(n) {
+          el.dots.innerHTML = '';
+          for (let i = 0; i < 6; i++) {
+            const s = document.createElement('span');
+            if (i < n) s.className = 'on';
+            el.dots.appendChild(s);
+          }
+        }
+        function show(opts) {
+          mode = opts.mode;
+          el.input.value = '';
+          el.error.textContent = '';
+          el.title.textContent = opts.title;
+          el.sub.textContent = opts.sub;
+          el.hint.textContent = opts.hint || '';
+          el.cancel.style.display = opts.cancel ? '' : 'none';
+          el.ok.textContent = opts.okLabel || 'Ouvrir';
+          el.screen.style.display = 'flex';
+          document.body.classList.add('locked');
+          renderDots(0);
+          setTimeout(() => el.input.focus(), 80);
+        }
+        function hide() {
+          el.screen.style.display = 'none';
+          document.body.classList.remove('locked');
+          el.input.blur();
+          restartIdleTimer();
+        }
+        function showSetup() {
+          show({
+            mode: 'setup',
+            title: 'Créer un code d\'accès',
+            sub: 'Choisissez un code de 4 à 6 chiffres. Il protège les noms, téléphones et comptes de l\'assemblée.',
+            okLabel: 'Continuer',
+            hint: 'Ce code est indispensable pour rouvrir l\'application. Conservez-le en lieu sûr.'
+          });
+        }
+        function showUnlock() {
+          show({
+            mode: 'unlock',
+            title: 'Accès sécurisé',
+            sub: 'Saisissez votre code d\'accès pour ouvrir l\'application.',
+            okLabel: 'Ouvrir',
+            hint: 'Vos données restent stockées localement et ne sont envoyées sur aucun serveur.'
+          });
+        }
+        async function onOk() {
+          const code = el.input.value.trim();
+          try {
+            if (mode === 'setup') {
+              if (!/^\d{4,6}$/.test(code)) { el.error.textContent = 'Le code doit contenir 4 à 6 chiffres.'; return; }
+              tempCode = code;
+              show({ mode: 'setup2', title: 'Confirmer le code', sub: 'Retapez le code pour confirmer.', okLabel: 'Confirmer', cancel: true,
+                     hint: 'Mémorisez bien ce code : il sera demandé à chaque ouverture.' });
+              return;
+            }
+            if (mode === 'setup2') {
+              if (code !== tempCode) { el.error.textContent = 'Les deux codes ne correspondent pas. Recommencez.'; return; }
+              localStorage.setItem(HASH_KEY, await hashCode(code));
+              hide(); toast('Code d\'accès enregistré. Application sécurisée.', 'success');
+              return;
+            }
+            if (mode === 'unlock') {
+              if (!(await verify(code))) { el.error.textContent = 'Code incorrect. Réessayez.'; el.input.select(); return; }
+              hide();
+              return;
+            }
+            if (mode === 'change-old') {
+              if (!(await verify(code))) { el.error.textContent = 'Ancien code incorrect.'; el.input.select(); return; }
+              show({ mode: 'change-new', title: 'Nouveau code', sub: 'Choisissez le nouveau code de 4 à 6 chiffres.', okLabel: 'Continuer', cancel: true });
+              return;
+            }
+            if (mode === 'change-new') {
+              if (!/^\d{4,6}$/.test(code)) { el.error.textContent = 'Le code doit contenir 4 à 6 chiffres.'; return; }
+              tempCode = code;
+              show({ mode: 'change-confirm', title: 'Confirmer le nouveau code', sub: 'Retapez le nouveau code.', okLabel: 'Enregistrer', cancel: true });
+              return;
+            }
+            if (mode === 'change-confirm') {
+              if (code !== tempCode) { el.error.textContent = 'Les deux codes ne correspondent pas.'; return; }
+              localStorage.setItem(HASH_KEY, await hashCode(code));
+              hide(); toast('Code d\'accès modifié.', 'success');
+              return;
+            }
+          } catch (err) {
+            el.error.textContent = 'Erreur de sécurité, réessayez.';
+          }
+        }
+        async function verify(code) { return (await hashCode(code)) === localStorage.getItem(HASH_KEY); }
+
+        function lockNow() { if (hasCode()) showUnlock(); }
+        function changeCodeFlow() {
+          if (!hasCode()) { showSetup(); return; }
+          show({ mode: 'change-old', title: 'Changer le code', sub: 'Saisissez l\'ancien code d\'abord.', okLabel: 'Continuer', cancel: true });
+        }
+        function restartIdleTimer() {
+          clearTimeout(idleTimer);
+          idleTimer = setTimeout(() => { if (hasCode() && el.screen.style.display === 'none') lockNow(); }, 5 * 60 * 1000);
+        }
+
+        el.ok.addEventListener('click', onOk);
+        el.cancel.addEventListener('click', () => {
+          if (mode === 'setup2') showSetup();
+          else if (mode === 'change-old' || mode === 'change-new' || mode === 'change-confirm') hide();
+          else showUnlock();
+        });
+        el.input.addEventListener('input', () => renderDots(el.input.value.length));
+        el.input.addEventListener('keydown', (e) => { if (e.key === 'Enter') onOk(); });
+        ['click', 'keydown', 'touchstart'].forEach(ev => document.addEventListener(ev, restartIdleTimer, { passive: true }));
+
+        function boot() {
+          if (!hasCode()) showSetup(); else showUnlock();
+        }
+        return { boot, lockNow, changeCodeFlow, hasCode };
+      })();
+
+      /* =========================================================
+         PWA — service worker (hors ligne) + bouton Installer
+         ========================================================= */
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('sw.js').catch(() => { /* hors réseau : ignoré */ });
+        });
+      }
+      let deferredInstallPrompt = null;
+      const btnInstall = document.getElementById('btnInstallPwa');
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        btnInstall.classList.remove('hidden');
+      });
+      btnInstall.addEventListener('click', async () => {
+        if (!deferredInstallPrompt) return;
+        deferredInstallPrompt.prompt();
+        await deferredInstallPrompt.userChoice;
+        deferredInstallPrompt = null;
+        btnInstall.classList.add('hidden');
+      });
+      window.addEventListener('appinstalled', () => {
+        btnInstall.classList.add('hidden');
+        toast('Application installée sur l\'appareil.', 'success');
+      });
+      document.getElementById('btnLockApp').addEventListener('click', () => Security.lockNow());
+
+      // Init
+      renderCurrentPage();
+      Security.boot();
+    })();
+  </script>
+</body>
+</html>

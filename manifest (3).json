@@ -1,0 +1,28 @@
+{
+  "name": "Gestion de l'Assemblée Locale",
+  "short_name": "Assemblée Locale",
+  "description": "Application hors ligne de gestion de l'assemblée locale : membres, programme hebdomadaire, réunions, comptabilité, territoires et visites.",
+  "lang": "fr",
+  "dir": "ltr",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#1E3A5F",
+  "theme_color": "#1E3A5F",
+  "categories": ["productivity", "business"],
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}
