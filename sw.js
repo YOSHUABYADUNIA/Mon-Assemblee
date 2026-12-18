@@ -2,7 +2,7 @@
    Stratégie : cache d'abord (cache-first), puis réseau.
    Fonctionne hors ligne une fois la première visite effectuée. */
 
-const CACHE_NAME = 'assemblee-locale-v1.0.0';
+const CACHE_NAME = 'assemblee-locale-v1.1.0';
 const APP_SHELL = [
   './',
   './index.html',
