@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#1E3A5F" />
+  <meta name="theme-color" content="#102A43" />
   <meta name="description" content="Application hors ligne de gestion de l'assemblée locale : membres, programme hebdomadaire, réunions, comptabilité, territoires et visites.">
   <link rel="manifest" href="manifest.json" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -15,33 +15,87 @@
   <title>Gestion de l'Assemblée Locale</title>
   <style>
     :root {
-      --primary: #1E3A5F;
-      --primary-light: #2B5282;
-      --primary-soft: #EBF2F9;
-      --accent: #3B82A6;
-      --bg: #F3F5F8;
+      --primary: #102A43;
+      --primary-light: #245A8D;
+      --primary-soft: #EAF1F8;
+      --primary-soft-hover: #DCE8F4;
+      --accent: #2F6F9F;
+      --on-primary: #FFFFFF;
+      --bg: #F4F7FA;
       --surface: #FFFFFF;
       --surface-alt: #F8FAFC;
-      --border: #E2E8F0;
-      --text: #1A202C;
+      --surface-hover: #F1F5F9;
+      --border: #DCE5EE;
+      --border-strong: #C5D3E3;
+      --input-border: #CBD5E1;
+      --text: #172B4D;
       --text-muted: #64748B;
+      --label: #334155;
       --success: #0F766E;
       --success-bg: #CCFBF1;
       --warning: #B45309;
       --warning-bg: #FEF3C7;
       --danger: #B91C1C;
       --danger-bg: #FEE2E2;
+      --danger-bg-hover: #FECACA;
       --info: #1D4ED8;
       --info-bg: #DBEAFE;
-      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
-      --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
-      --shadow-lg: 0 12px 32px rgba(15, 23, 42, 0.16);
-      --radius: 14px;
-      --radius-sm: 10px;
-      --radius-xs: 7px;
+      --badge-neutral-bg: #F1F5F9;
+      --badge-neutral-text: #475569;
+      --progress-track: #E2E8F0;
+      --topbar-bg: rgba(255, 255, 255, 0.94);
+      --bottom-nav-bg: #FFFFFF;
+      --sidebar-bg: #102A43;
+      --nav-active-bg: #FFFFFF;
+      --nav-active-text: #102A43;
+      --shadow-sm: 0 1px 2px rgba(15, 42, 67, 0.06);
+      --shadow-md: 0 8px 24px rgba(15, 42, 67, 0.10);
+      --shadow-lg: 0 18px 48px rgba(15, 42, 67, 0.16);
+      --radius: 16px;
+      --radius-sm: 12px;
+      --radius-xs: 9px;
       --nav-height: 68px;
-      --header-height: 60px;
+      --header-height: 64px;
       --sidebar-width: 248px;
+    }
+
+    [data-theme="dark"] {
+      --primary: #9BBFE3;
+      --primary-light: #B7D2EB;
+      --primary-soft: #1B344D;
+      --primary-soft-hover: #24445F;
+      --accent: #8FB8DD;
+      --on-primary: #0B1728;
+      --bg: #0B1220;
+      --surface: #111C2E;
+      --surface-alt: #162438;
+      --surface-hover: #1B2D44;
+      --border: #263A52;
+      --border-strong: #3A526D;
+      --input-border: #334B65;
+      --text: #E6EEF7;
+      --text-muted: #9FB0C3;
+      --label: #C5D3E3;
+      --success: #5EEAD4;
+      --success-bg: #123F3A;
+      --warning: #FBBF24;
+      --warning-bg: #3B2F12;
+      --danger: #FCA5A5;
+      --danger-bg: #3B1D27;
+      --danger-bg-hover: #4A2430;
+      --info: #93C5FD;
+      --info-bg: #172F55;
+      --badge-neutral-bg: #223449;
+      --badge-neutral-text: #C5D3E3;
+      --progress-track: #263A52;
+      --topbar-bg: rgba(17, 28, 46, 0.94);
+      --bottom-nav-bg: #111C2E;
+      --sidebar-bg: #0B1728;
+      --nav-active-bg: #1E3A5F;
+      --nav-active-text: #F4F8FC;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.24);
+      --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.32);
+      --shadow-lg: 0 22px 56px rgba(0, 0, 0, 0.42);
     }
 
     * {
@@ -1163,6 +1217,102 @@
     .topbar { padding-top: env(safe-area-inset-top); }
     .btn { transition: background .15s ease, transform .08s ease; }
     .btn:active { transform: scale(.97); }
+    html, body {
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.5;
+    }
+    body { transition: background-color .2s ease, color .2s ease; }
+    h1, h2, h3, h4 { letter-spacing: -.02em; }
+    .sidebar { background: var(--sidebar-bg); box-shadow: 8px 0 30px rgba(15, 42, 67, .12); }
+    .brand-icon, .mobile-logo { background: var(--primary); color: var(--on-primary); border-radius: 12px; }
+    .side-btn { min-height: 44px; border-radius: 10px; font-weight: 550; }
+    .side-btn svg, .nav-btn svg, .brand-icon svg, .mobile-logo svg { width: 20px; height: 20px; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .side-btn.active { background: var(--nav-active-bg); color: var(--nav-active-text); box-shadow: var(--shadow-sm); }
+    .sidebar-footer > div:last-child { display: none; }
+    .topbar { height: var(--header-height); background: var(--topbar-bg); border-bottom-color: var(--border); }
+    .page-title { font-size: 17px; }
+    .topbar-actions { gap: 6px; }
+    .btn { border-radius: 10px; }
+    .btn-primary { color: var(--on-primary); box-shadow: 0 4px 12px rgba(16, 42, 67, .16); }
+    .btn-primary:hover { color: var(--on-primary); }
+    .btn-secondary:hover { background: var(--surface-hover); border-color: var(--border-strong); }
+    .btn-soft:hover { background: var(--primary-soft-hover); }
+    .btn-danger:hover { background: var(--danger-bg-hover); }
+    .btn-icon { border-radius: 10px; }
+    .btn-lock { background: var(--surface-alt); color: var(--text); border-color: var(--border); }
+    .btn-lock:hover { background: var(--surface-hover); }
+    .btn-install { background: var(--surface); color: var(--primary); border-color: var(--primary-light); }
+    .card { border-radius: var(--radius); box-shadow: var(--shadow-sm); }
+    .card-title { font-size: 16px; }
+    .hero-card { background: linear-gradient(135deg, var(--sidebar-bg), var(--primary-light)); border-radius: 20px; box-shadow: var(--shadow-md); }
+    .hero-stat { background: rgba(255, 255, 255, .12); border: 1px solid rgba(255, 255, 255, .10); transition: transform .18s ease, background .18s ease; }
+    .hero-stat:hover { transform: translateY(-2px); background: rgba(255, 255, 255, .18); }
+    .stats-grid { gap: 12px; }
+    .stat-box { position: relative; overflow: hidden; border-radius: 14px; transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
+    .stat-box::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 0 4px 4px 0; background: var(--primary-light); opacity: .55; transition: opacity .18s ease, width .18s ease; }
+    .stat-box:hover { transform: translateY(-3px); border-color: var(--primary-light); box-shadow: var(--shadow-md); }
+    .stat-box:hover::before { opacity: 1; width: 4px; }
+    .stat-val, .hero-stat-val { font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
+    .role-card { border-radius: 16px; }
+    .role-card:hover { border-color: var(--primary-light); box-shadow: var(--shadow-md); }
+    .role-icon { border-radius: 13px; }
+    .role-icon svg { width: 22px; height: 22px; stroke-width: 1.8; }
+    .subtabs { background: var(--surface-alt); border: 1px solid var(--border); border-radius: 12px; }
+    .subtab-btn { border-radius: 8px; }
+    .subtab-btn.active { background: var(--surface); color: var(--primary); box-shadow: var(--shadow-sm); }
+    label { color: var(--label); }
+    input[type="text"], input[type="number"], input[type="date"], input[type="time"], input[type="tel"], input[type="month"], select, textarea { border-color: var(--input-border); border-radius: 10px; background: var(--surface); }
+    input:focus, select:focus, textarea:focus { border-color: var(--primary-light); box-shadow: 0 0 0 3px var(--primary-soft); }
+    .table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow-sm); }
+    table { border-collapse: separate; border-spacing: 0; }
+    th { background: var(--primary-soft); color: var(--primary); padding: 12px 14px; border-bottom: 1px solid var(--border); font-size: 11px; letter-spacing: .07em; }
+    td { padding: 13px 14px; border-bottom: 1px solid var(--border); }
+    tbody tr { transition: background-color .15s ease; }
+    tbody tr:hover td { background: var(--surface-hover); }
+    tbody tr:last-child td { border-bottom: none; }
+    .bottom-nav { background: var(--bottom-nav-bg); border-top-color: var(--border); box-shadow: 0 -8px 24px rgba(15, 42, 67, .08); }
+    .nav-icon-wrap { width: 38px; height: 28px; border-radius: 999px; display: flex; align-items: center; justify-content: center; transition: background .18s ease, color .18s ease; }
+    .nav-btn.active { color: var(--primary); }
+    .nav-btn.active .nav-icon-wrap { background: var(--primary-soft); color: var(--primary); }
+    .item-row, .assign-row, .check-item { border-color: var(--border); background: var(--surface-alt); }
+    .role-member-banner, .print-box { border-color: var(--border-strong); }
+    .progress-wrap { background: var(--progress-track); }
+    .badge-neutral { background: var(--badge-neutral-bg); color: var(--badge-neutral-text); }
+    .modal { background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-lg); }
+    .lock-card { background: var(--surface); border: 1px solid var(--border); }
+    .lock-card h2 { color: var(--primary); }
+    .theme-icon-sun { display: none; }
+    [data-theme="dark"] .theme-icon-sun { display: block; }
+    [data-theme="dark"] .theme-icon-moon { display: none; }
+    [data-theme="dark"] .sidebar { box-shadow: 8px 0 30px rgba(0, 0, 0, .25); }
+    [data-theme="dark"] .hero-card { background: linear-gradient(135deg, #0B1728, #1E3A5F); }
+    [data-theme="dark"] .btn-primary { box-shadow: none; }
+    [data-theme="dark"] .role-icon.blue { background: #172F55; color: #93C5FD; }
+    [data-theme="dark"] .role-icon.teal { background: #123F3A; color: #5EEAD4; }
+    [data-theme="dark"] .role-icon.amber { background: #3B2F12; color: #FBBF24; }
+    [data-theme="dark"] .role-icon.indigo { background: #252A55; color: #C7D2FE; }
+    [data-theme="dark"] .part-group-title.joyaux { background: #172F55; color: #93C5FD; }
+    [data-theme="dark"] .part-group-title.ministere { background: var(--warning-bg); color: var(--warning); }
+    [data-theme="dark"] .part-group-title.vie { background: var(--danger-bg); color: var(--danger); }
+    [data-theme="dark"] .part-group-title.general { background: var(--surface-alt); color: var(--text-muted); }
+    [data-theme="dark"] .lock-screen { background: linear-gradient(160deg, #07101D 0%, #0B1728 45%, #1E3A5F 100%); }
+    [data-theme="dark"] .lock-dots span { background: var(--border-strong); }
+    [data-theme="dark"] .lock-dots span.on { background: var(--primary); }
+    @media (max-width: 639px) {
+      .topbar { padding: 0 10px; }
+      .topbar-actions { gap: 4px; }
+      .topbar-action-label { display: none; }
+      .topbar-actions .btn { min-width: 34px; padding: 6px 8px; }
+      .topbar-actions #btnOpenMembers { min-width: auto; }
+      .content { padding: 12px; }
+      .stats-grid { gap: 8px; }
+      .stat-box { padding: 10px; }
+      .stat-val { font-size: 18px; }
+      th, td { padding: 11px 12px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
+    }
   </style>
 </head>
 <body>
@@ -1199,7 +1349,7 @@
         </div>
       </div>
 
-      <nav class="sidebar-nav" id="sidebarNav">
+      <nav class="sidebar-nav" id="sidebarNav" aria-label="Navigation principale">
         <button class="side-btn active" data-page="home">
           <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 10v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V10"/></svg>
           <span>Accueil</span>
@@ -1247,17 +1397,21 @@
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
             <span id="memberCountTop">0</span>
           </button>
-          <button class="btn btn-primary btn-sm" id="btnQuickAddMember">
+          <button class="btn btn-primary btn-sm" id="btnQuickAddMember" aria-label="Ajouter un membre">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-            Membre
+            <span class="topbar-action-label">Membre</span>
           </button>
-          <button class="btn btn-install btn-sm hidden" id="btnInstallPwa" title="Installer l'application">
+          <button class="btn btn-install btn-sm hidden" id="btnInstallPwa" title="Installer l'application" aria-label="Installer l'application">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-            Installer
+            <span class="topbar-action-label">Installer</span>
           </button>
-          <button class="btn btn-lock btn-sm" id="btnLockApp" title="Verrouiller l'application">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-            Verrouiller
+          <button class="btn btn-secondary btn-icon btn-sm theme-toggle" id="btnThemeToggle" type="button" title="Activer le mode sombre" aria-label="Activer le mode sombre">
+            <svg class="theme-icon-moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8Z"/></svg>
+            <svg class="theme-icon-sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41"/></svg>
+          </button>
+          <button class="btn btn-lock btn-sm" id="btnLockApp" title="Verrouiller l'application" aria-label="Verrouiller l'application">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <span class="topbar-action-label">Verrouiller</span>
           </button>
         </div>
       </header>
@@ -1283,7 +1437,7 @@
   </div>
 
   <!-- Bottom Navigation (Mobile) -->
-  <nav class="bottom-nav" id="bottomNav">
+  <nav class="bottom-nav" id="bottomNav" aria-label="Navigation mobile">
     <button class="nav-btn active" data-page="home">
       <div class="nav-icon-wrap">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 10v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V10"/></svg>
@@ -1341,6 +1495,7 @@
       'use strict';
 
       const STORAGE_KEY = 'jw_assemblee_locale_v2';
+      const THEME_KEY = 'assemblee-theme';
 
       const PAGE_META = {
         home: { title: "Assemblée Locale", sub: "Vue d'ensemble • Hors ligne" },
@@ -1454,7 +1609,24 @@
         }
       }
 
+      function applyTheme(theme) {
+        const nextTheme = theme === 'dark' ? 'dark' : 'light';
+        document.documentElement.dataset.theme = nextTheme;
+        const themeColor = document.querySelector('meta[name="theme-color"]');
+        if (themeColor) themeColor.setAttribute('content', nextTheme === 'dark' ? '#0B1728' : '#102A43');
+        const toggle = document.getElementById('btnThemeToggle');
+        if (toggle) {
+          const label = nextTheme === 'dark' ? 'Activer le mode clair' : 'Activer le mode sombre';
+          toggle.setAttribute('aria-label', label);
+          toggle.title = label;
+        }
+      }
+
       let state = loadState();
+      let savedTheme = null;
+      try { savedTheme = localStorage.getItem(THEME_KEY); } catch (e) {}
+      const preferredTheme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      applyTheme(savedTheme || preferredTheme);
       let currentPage = 'home';
       let currentWeekId = state.weeks[0] ? state.weeks[0].id : null;
       let coordSubTab = 'meetings'; // meetings | sound | tasks | publicTalks
@@ -1777,6 +1949,11 @@
 
       document.getElementById('btnQuickAddMember').addEventListener('click', () => openMemberFormModal());
       document.getElementById('btnOpenMembers').addEventListener('click', () => openMembersListModal());
+      document.getElementById('btnThemeToggle').addEventListener('click', () => {
+        const nextTheme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+        try { localStorage.setItem(THEME_KEY, nextTheme); } catch (e) {}
+        applyTheme(nextTheme);
+      });
 
       // ========================
       // HOME PAGE
