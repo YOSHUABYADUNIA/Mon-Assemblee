@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title">
   <title id="title">Assemblée Locale — icône maskable</title>
-  <rect width="512" height="512" fill="#1E3A5F"/>
+  <rect width="512" height="512" fill="#102A43"/>
   <g transform="translate(64 64) scale(.75)">
     <path d="M256 160c-38-28-88-36-128-24v208c40-12 90-4 128 24 38-28 88-36 128-24V136c-40-12-90-4-128 24Z" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linejoin="round"/>
     <path d="M256 160v208" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/>
