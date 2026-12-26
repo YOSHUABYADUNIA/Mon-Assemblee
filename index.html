@@ -859,14 +859,15 @@
       height: var(--nav-height);
       background: #FFFFFF;
       border-top: 1px solid var(--border);
-      display: grid;
-      grid-template-columns: repeat(5, 1fr);
+      display: flex;
       z-index: 40;
       padding-bottom: env(safe-area-inset-bottom, 0);
       box-shadow: 0 -2px 10px rgba(15, 23, 42, 0.05);
     }
 
     .nav-btn {
+      flex: 1 1 0;
+      min-width: 0;
       border: none;
       background: transparent;
       color: var(--text-muted);
@@ -1354,6 +1355,10 @@
           <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 10v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V10"/></svg>
           <span>Accueil</span>
         </button>
+        <button class="side-btn" data-page="ministry">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/></svg>
+          <span>Mon espace</span>
+        </button>
         <button class="side-btn" data-page="vie">
           <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></svg>
           <span>Vie Chrétienne</span>
@@ -1421,6 +1426,8 @@
         <!-- HOME PAGE -->
         <section class="page-section active" id="page-home"></section>
 
+        <section class="page-section" id="page-ministry"></section>
+
         <!-- VIE CHRÉTIENNE PAGE -->
         <section class="page-section" id="page-vie"></section>
 
@@ -1443,6 +1450,12 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 10v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V10"/></svg>
       </div>
       <span>Accueil</span>
+    </button>
+    <button class="nav-btn" data-page="ministry">
+      <div class="nav-icon-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/></svg>
+      </div>
+      <span>Mon espace</span>
     </button>
     <button class="nav-btn" data-page="vie">
       <div class="nav-icon-wrap">
@@ -1505,7 +1518,8 @@
         vie: { title: "Réunion Vie Chrétienne", sub: "Programmation & attributions hebdomadaires" },
         coord: { title: "Coordinateur des Anciens", sub: "Réunions, sonorisation, accueil & tâches" },
         secretaire: { title: "Secrétaire & Comptabilité", sub: "Rapports, registres & suivi financier" },
-        service: { title: "Responsable de Service", sub: "Visites de groupes & suivi des territoires" }
+        service: { title: "Responsable de Service", sub: "Visites de groupes & suivi des territoires" },
+        ministry: { title: "Mon espace", sub: "Profil, programme & activité de prédication" }
       };
 
       const MEMBER_ROLES = [
@@ -1559,6 +1573,7 @@
           elderTasks: [],
           publicTalkPrograms: [],
           monthlyReports: [],
+          ministryActivities: [],
           secretaryAdmin: [],
           meetingAttendance: [],
           publications: [],
@@ -1571,7 +1586,7 @@
 
       const ARRAY_FIELDS = [
         'members', 'weeks', 'elderMeetings', 'soundAssignments', 'elderTasks', 'publicTalkPrograms',
-        'monthlyReports', 'secretaryAdmin', 'meetingAttendance', 'publications', 'accounts', 'audits', 'groupVisits', 'territories'
+        'monthlyReports', 'ministryActivities', 'secretaryAdmin', 'meetingAttendance', 'publications', 'accounts', 'audits', 'groupVisits', 'territories'
       ];
 
       /* Fusionne des données importées/lues avec les valeurs par défaut :
@@ -1643,6 +1658,7 @@
       let secSubTab = 'reports';    // reports | attendance | publications | accounts | admin
       let attendanceYear = new Date().getFullYear();
       let attendanceMonth = new Date().getMonth() + 1;
+      let ministryYear = new Date().getFullYear();
       let serviceSubTab = 'territories'; // territories | visits
       let memberSearch = '';
       let memberGroupFilter = '';
@@ -1793,10 +1809,12 @@
       function renderCurrentPage() {
         updateGlobalHeader();
         if (currentPage === 'home') renderHome();
+        else if (currentPage === 'ministry') renderMinistry();
         else if (currentPage === 'vie') renderVie();
         else if (currentPage === 'coord') renderCoord();
         else if (currentPage === 'secretaire') renderSecretaire();
         else if (currentPage === 'service') renderService();
+        if (window.SupabaseApp && window.SupabaseApp.applyRoleVisibility) window.SupabaseApp.applyRoleVisibility();
       }
 
       // ========================
@@ -1963,6 +1981,300 @@
         applyTheme(nextTheme);
       });
 
+      function currentSupabaseProfile() {
+        return window.SupabaseApp && window.SupabaseApp.getProfile ? window.SupabaseApp.getProfile() : null;
+      }
+
+      function currentRoleLabel(roleId) {
+        const labels = {
+          PROCLAIMER: 'Proclamateur',
+          GROUP_OVERSEER: 'Surveillant de groupe',
+          SERVICE_OVERSEER: 'Surveillant du territoire',
+          SECRETARY: 'Secrétaire',
+          COBE: 'Ancien',
+          COBE_COORDINATOR: 'Coordinateur du collège des anciens',
+          LOCAL_ADMIN: 'Administrateur local',
+          VCM_COORDINATOR: 'Coordinateur Vie et Ministère',
+          TECHNICAL_ADMIN: 'Administrateur technique'
+        };
+        return labels[roleId] || roleId || 'Membre';
+      }
+
+      function getOwnMember() {
+        const profile = currentSupabaseProfile();
+        if (!profile) return null;
+        return state.members.find(member => member.user_id === profile.id) || null;
+      }
+
+      function renderMinistry() {
+        const el = document.getElementById('page-ministry');
+        const profile = currentSupabaseProfile();
+        const member = getOwnMember() || (!profile && state.members.length ? state.members[0] : null);
+        const activities = member ? state.ministryActivities.filter(item =>
+          item.memberId === member.id && Number(item.year) === Number(ministryYear)
+        ) : [];
+        const totalHours = activities.reduce((sum, item) => sum + (Number(item.hours) || 0), 0);
+        const totalStudies = activities.reduce((sum, item) => sum + (Number(item.bibleStudies !== undefined ? item.bibleStudies : item.studies) || 0), 0);
+        const recordedMonths = activities.filter(item => (Number(item.hours) || 0) > 0 || (Number(item.bibleStudies !== undefined ? item.bibleStudies : item.studies) || 0) > 0).length;
+        const weeks = state.weeks.slice().sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+        const canManageRoles = Boolean(window.SupabaseApp && window.SupabaseApp.canManageRoles && window.SupabaseApp.canManageRoles());
+        const activityRows = MONTH_NAMES.map((name, index) => {
+          const month = index + 1;
+          const activity = activities.find(item => Number(item.month) === month);
+          const hours = activity ? Number(activity.hours) || 0 : null;
+          const studies = activity ? Number(activity.bibleStudies !== undefined ? activity.bibleStudies : activity.studies) || 0 : null;
+          return `<tr>
+            <td><strong>${esc(name)}</strong></td>
+            <td>${hours === null ? '—' : esc(hours)}</td>
+            <td>${studies === null ? '—' : esc(studies)}</td>
+            <td>${activity && activity.notes ? esc(activity.notes) : '—'}</td>
+            <td><button class="btn btn-secondary btn-sm" data-activity-month="${month}" ${member ? '' : 'disabled'}>${activity ? 'Modifier' : 'Saisir'}</button></td>
+          </tr>`;
+        }).join('');
+        const programHtml = weeks.length ? weeks.map(week => {
+          const assignedParts = (week.parts || []).filter(part => part.memberId);
+          const assignments = assignedParts.slice(0, 4).map(part => {
+            const name = part.memberName || getMemberName(part.memberId, 'Non attribué');
+            return `${esc(part.title)} : ${esc(name)}`;
+          }).join(' • ');
+          return `<div class="item-row">
+            <div class="item-row-top">
+              <div>
+                <div class="item-title">${esc(week.label)}</div>
+                <div class="item-sub">${formatDateFr(week.date)} • Lecture : ${esc(week.bibleReading || 'À définir')}</div>
+              </div>
+              <button class="btn btn-secondary btn-sm" data-ministry-week="${esc(week.id)}">Détails</button>
+            </div>
+            <div class="text-sm text-muted">${assignments || 'Aucune attribution enregistrée.'}</div>
+          </div>`;
+        }).join('') : `<div class="empty-state"><strong>Aucun programme publié</strong>Le programme des réunions apparaîtra ici après sa création.</div>`;
+
+        el.innerHTML = `
+          <div class="card mb-3">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">${esc(profile ? (profile.full_name || 'Mon profil') : state.congregationName)}</h3>
+                <p class="card-desc">${esc(profile ? currentRoleLabel(profile.role_id) : 'Mode local')} • ${esc(state.congregationName)}</p>
+              </div>
+              ${profile ? `<button class="btn btn-primary btn-sm" id="btnEditOwnProfile">Modifier mon profil</button>` : ''}
+            </div>
+            ${profile ? `<div class="text-sm text-muted">${esc(profile.email || '')}${profile.phone ? ' • ' + esc(profile.phone) : ''}</div>` : ''}
+          </div>
+
+          <div class="stats-grid">
+            <div class="stat-box"><div class="stat-val">${totalHours}</div><div class="stat-lbl">Heures en ${ministryYear}</div></div>
+            <div class="stat-box"><div class="stat-val success">${totalStudies}</div><div class="stat-lbl">Études bibliques</div></div>
+            <div class="stat-box"><div class="stat-val">${(totalHours / 12).toFixed(1)}</div><div class="stat-lbl">Moyenne heures / mois</div></div>
+            <div class="stat-box"><div class="stat-val warning">${recordedMonths}/12</div><div class="stat-lbl">Mois renseignés</div></div>
+          </div>
+
+          <div class="card mb-3">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">Activité de prédication</h3>
+                <p class="card-desc">Saisissez vos heures et études bibliques pour chaque mois de ${ministryYear}.</p>
+              </div>
+              <div class="form-group" style="margin:0;min-width:130px;">
+                <label for="ministryYearFilter">Année</label>
+                <input type="number" id="ministryYearFilter" min="2000" max="2100" step="1" value="${ministryYear}" />
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Mois</th><th>Heures</th><th>Études</th><th>Notes</th><th></th></tr></thead>
+                <tbody>${activityRows}</tbody>
+              </table>
+            </div>
+            ${member ? '' : `<p class="text-sm text-muted mt-2">Votre fiche membre sera liée automatiquement à votre compte.</p>`}
+          </div>
+
+          <div class="card mb-3">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">Programme des réunions</h3>
+                <p class="card-desc">Consultez les semaines et les attributions publiées par l’assemblée.</p>
+              </div>
+            </div>
+            <div class="item-list">${programHtml}</div>
+          </div>
+
+          ${canManageRoles ? `<div class="card">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">Attribution des rôles</h3>
+                <p class="card-desc">Réservé au coordinateur du collège des anciens et à l’administrateur technique. Les nouveaux comptes sont proclamateurs par défaut.</p>
+              </div>
+              <button class="btn btn-primary btn-sm" id="btnManageRoles">Gérer les rôles</button>
+            </div>
+          </div>` : ''}
+        `;
+
+        const editButton = document.getElementById('btnEditOwnProfile');
+        if (editButton) editButton.addEventListener('click', openOwnProfileModal);
+        const yearFilter = document.getElementById('ministryYearFilter');
+        if (yearFilter) yearFilter.addEventListener('change', () => {
+          const year = Number(yearFilter.value);
+          if (!Number.isInteger(year) || year < 2000 || year > 2100) {
+            toast('Saisissez une année valide.', 'error');
+            yearFilter.value = ministryYear;
+            return;
+          }
+          ministryYear = year;
+          renderMinistry();
+        });
+        el.querySelectorAll('[data-activity-month]').forEach(button => {
+          button.addEventListener('click', () => openMinistryActivityModal(Number(button.dataset.activityMonth)));
+        });
+        el.querySelectorAll('[data-ministry-week]').forEach(button => {
+          button.addEventListener('click', () => {
+            const week = state.weeks.find(item => item.id === button.dataset.ministryWeek);
+            if (week) openWeekSummaryModal(week);
+          });
+        });
+        const manageButton = document.getElementById('btnManageRoles');
+        if (manageButton) manageButton.addEventListener('click', openRoleManagementModal);
+      }
+
+      function openOwnProfileModal() {
+        const profile = currentSupabaseProfile();
+        if (!profile) return;
+        openModal(
+          'Modifier mon profil',
+          `<div class="form-grid">
+            <div class="form-group"><label for="ownFullName">Nom complet *</label><input type="text" id="ownFullName" value="${esc(profile.full_name || '')}" /></div>
+            <div class="form-group"><label for="ownPhone">Téléphone</label><input type="tel" id="ownPhone" value="${esc(profile.phone || '')}" placeholder="+257 79 ..." /></div>
+            <div class="form-group"><label>E-mail</label><input type="text" value="${esc(profile.email || '')}" disabled /></div>
+            <div class="form-group"><label>Rôle</label><input type="text" value="${esc(currentRoleLabel(profile.role_id))}" disabled /></div>
+          </div>`,
+          `<button class="btn btn-secondary" id="ownProfileCancel">Annuler</button><button class="btn btn-primary" id="ownProfileSave">Enregistrer</button>`
+        );
+        document.getElementById('ownProfileCancel').addEventListener('click', closeModal);
+        const saveButton = document.getElementById('ownProfileSave');
+        saveButton.addEventListener('click', async () => {
+          saveButton.disabled = true;
+          try {
+            await window.SupabaseApp.updateOwnProfile({
+              full_name: document.getElementById('ownFullName').value,
+              phone: document.getElementById('ownPhone').value
+            });
+            closeModal();
+            toast('Profil mis à jour.', 'success');
+          } catch (error) {
+            toast(error.message || 'Impossible de modifier le profil.', 'error');
+          } finally {
+            saveButton.disabled = false;
+          }
+        });
+      }
+
+      function openMinistryActivityModal(month) {
+        const member = getOwnMember() || (!currentSupabaseProfile() && state.members.length ? state.members[0] : null);
+        if (!member) {
+          toast('Votre fiche membre n’est pas encore disponible.', 'error');
+          return;
+        }
+        const existing = state.ministryActivities.find(item =>
+          item.memberId === member.id && Number(item.year) === Number(ministryYear) && Number(item.month) === Number(month)
+        );
+        const initialHours = existing ? Number(existing.hours) || 0 : 0;
+        const initialStudies = existing ? Number(existing.bibleStudies !== undefined ? existing.bibleStudies : existing.studies) || 0 : 0;
+        openModal(
+          `Activité de ${MONTH_NAMES[month - 1]} ${ministryYear}`,
+          `<div class="form-grid cols-2">
+            <div class="form-group"><label for="maHours">Heures de prédication</label><input type="number" id="maHours" min="0" step="0.5" value="${initialHours}" /></div>
+            <div class="form-group"><label for="maStudies">Études bibliques</label><input type="number" id="maStudies" min="0" step="1" value="${initialStudies}" /></div>
+            <div class="form-group" style="grid-column:1/-1;"><label for="maNotes">Notes</label><textarea id="maNotes">${esc(existing ? existing.notes || '' : '')}</textarea></div>
+          </div>`,
+          `<button class="btn btn-secondary" id="maCancel">Annuler</button><button class="btn btn-primary" id="maSave">Enregistrer</button>`
+        );
+        document.getElementById('maCancel').addEventListener('click', closeModal);
+        document.getElementById('maSave').addEventListener('click', () => {
+          const hours = Number(document.getElementById('maHours').value);
+          const studies = Number(document.getElementById('maStudies').value);
+          if (!Number.isFinite(hours) || hours < 0 || !Number.isInteger(studies) || studies < 0) {
+            toast('Saisissez des valeurs positives valides.', 'error');
+            return;
+          }
+          const data = Object.assign({}, existing || {}, {
+            id: existing ? existing.id : uid('ma'),
+            memberId: member.id,
+            year: Number(ministryYear),
+            month: Number(month),
+            hours,
+            bibleStudies: studies,
+            notes: document.getElementById('maNotes').value.trim()
+          });
+          state.ministryActivities = state.ministryActivities.filter(item => !(
+            item.memberId === member.id && Number(item.year) === Number(ministryYear) && Number(item.month) === Number(month)
+          ));
+          state.ministryActivities.push(data);
+          saveState();
+          closeModal();
+          renderMinistry();
+          toast('Activité mensuelle enregistrée.', 'success');
+        });
+      }
+
+      async function openRoleManagementModal() {
+        const profile = currentSupabaseProfile();
+        if (!profile || !window.SupabaseApp.canManageRoles()) {
+          toast('Vous n’êtes pas autorisé à gérer les rôles.', 'error');
+          return;
+        }
+        openModal('Attribution des rôles', '<p>Chargement des comptes…</p>', '<button class="btn btn-secondary" id="roleLoadingClose">Fermer</button>');
+        document.getElementById('roleLoadingClose').addEventListener('click', closeModal);
+        try {
+          const [roles, profiles] = await Promise.all([
+            window.SupabaseApp.listRoles(),
+            window.SupabaseApp.listProfiles()
+          ]);
+          const elevatedRoles = ['COBE_COORDINATOR', 'LOCAL_ADMIN', 'TECHNICAL_ADMIN'];
+          const technical = window.SupabaseApp.canAssignElevatedRoles();
+          const rows = profiles.map(item => {
+            const locked = item.id === profile.id || (!technical && elevatedRoles.includes(item.role_id));
+            const options = roles.map(role => {
+              const disabled = locked || (!technical && elevatedRoles.includes(role.id));
+              return `<option value="${esc(role.id)}" ${item.role_id === role.id ? 'selected' : ''} ${disabled ? 'disabled' : ''}>${esc(role.label_fr)}</option>`;
+            }).join('');
+            return `<tr>
+              <td><strong>${esc(item.full_name || 'Sans nom')}</strong><div class="text-sm text-muted">${esc(item.email || '')}</div></td>
+              <td>${esc(currentRoleLabel(item.role_id))}<div class="text-sm text-muted">${esc(item.status || '')}</div></td>
+              <td><select data-role-profile="${esc(item.id)}" ${locked ? 'disabled' : ''}><option value="">— Choisir —</option>${options}</select></td>
+              <td><button class="btn btn-primary btn-sm" data-save-role="${esc(item.id)}" ${locked ? 'disabled' : ''}>Enregistrer</button></td>
+            </tr>`;
+          }).join('');
+          openModal(
+            'Attribution des rôles',
+            `<p class="text-sm text-muted mb-3">Seuls les comptes non privilégiés peuvent être gérés par le coordinateur COBE. Les rôles COBE_COORDINATOR, LOCAL_ADMIN et TECHNICAL_ADMIN sont réservés à l’administrateur technique.</p>
+             <div class="table-wrap"><table><thead><tr><th>Membre</th><th>Rôle actuel</th><th>Nouveau rôle</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="4">Aucun compte visible.</td></tr>'}</tbody></table></div>`,
+            '<button class="btn btn-secondary" id="roleClose">Fermer</button>'
+          );
+          document.getElementById('roleClose').addEventListener('click', closeModal);
+          modalBody.querySelectorAll('[data-save-role]').forEach(button => {
+            button.addEventListener('click', async () => {
+              const row = button.closest('tr');
+              const select = row.querySelector('select[data-role-profile]');
+              if (!select.value) {
+                toast('Choisissez un rôle.', 'error');
+                return;
+              }
+              button.disabled = true;
+              try {
+                await window.SupabaseApp.assignRole(button.dataset.saveRole, select.value);
+                toast('Rôle attribué.', 'success');
+                await openRoleManagementModal();
+              } catch (error) {
+                toast(error.message || 'Impossible d’attribuer le rôle.', 'error');
+                button.disabled = false;
+              }
+            });
+          });
+        } catch (error) {
+          openModal('Attribution des rôles', `<p class="text-sm" style="color:var(--danger);">${esc(error.message || 'Chargement impossible.')}</p>`, '<button class="btn btn-secondary" id="roleErrorClose">Fermer</button>');
+          document.getElementById('roleErrorClose').addEventListener('click', closeModal);
+        }
+      }
+
       // ========================
       // HOME PAGE
       // ========================
@@ -2020,6 +2332,20 @@
           </div>
 
           <div class="role-grid">
+            <button class="role-card" data-goto="ministry">
+              <div class="role-icon blue">
+                <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/></svg>
+              </div>
+              <div class="role-info">
+                <div class="role-name">Mon espace</div>
+                <div class="role-desc">Consultez votre profil, le programme des réunions et votre activité de prédication mensuelle.</div>
+                <div class="role-meta">
+                  <span class="badge badge-primary">${state.weeks.length} semaine(s)</span>
+                  <span class="badge badge-success">${state.ministryActivities.length} activité(s)</span>
+                </div>
+              </div>
+            </button>
+
             <button class="role-card" data-goto="vie">
               <div class="role-icon blue">
                 <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M8 14h8M8 18h5"/></svg>
@@ -2513,8 +2839,8 @@
           ''
         ];
         week.parts.forEach(p => {
-          const main = getMemberName(p.memberId, 'Non attribué');
-          const partner = p.partnerId ? ' / ' + getMemberName(p.partnerId) : '';
+          const main = p.memberName || getMemberName(p.memberId, 'Non attribué');
+          const partner = p.partnerId ? ' / ' + (p.partnerName || getMemberName(p.partnerId)) : '';
           lines.push(`• ${p.title} (${p.duration}) : ${main}${partner}`);
         });
         const text = lines.join('\n');
