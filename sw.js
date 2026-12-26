@@ -2,13 +2,15 @@
    Stratégie : cache d'abord (cache-first), puis réseau.
    Fonctionne hors ligne une fois la première visite effectuée. */
 
-const CACHE_NAME = 'assemblee-locale-v1.3.0';
+const CACHE_NAME = 'assemblee-locale-v1.4.0';
 const APP_SHELL = [
   './',
   './index.html',
   './manifest.json',
   './icon.svg',
-  './icon-maskable.svg'
+  './icon-maskable.svg',
+  './supabase-config.js',
+  './supabase-app.js'
 ];
 
 // Installation : pré-chargement de la coquille de l'application

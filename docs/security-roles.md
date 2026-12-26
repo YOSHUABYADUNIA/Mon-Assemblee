@@ -1,58 +1,50 @@
-# Confidentialité, rôles et audit
+# Authentification, rôles et confidentialité — Mon Assemblée
 
 ## Périmètre
 
-La migration `supabase/migrations/2026-12-19_security.sql` renforce le backend Supabase du projet `Congrégation` (`qgbuuhurfqjherzajxzs`). Elle ne modifie pas le code du PWA et ne remplace pas l’authentification Supabase Auth.
+La migration `supabase/migrations/2026-12-26_mon_assemblee_auth.sql` initialise le projet Supabase **Mon Assemblée** (`rfbimzvjbwkwmguzxqre`) avec Supabase Auth, les profils, les congrégations, les groupes, les membres, les rapports, les tâches, les rôles, l’audit et les policies RLS.
+
+Le PWA synchronise ce périmètre principal : **membres**, **rapports mensuels** et **tâches**. Les autres modules utilisables progressivement restent dans `jw_assemblee_modules_v2` dans `localStorage` ; ils ne sont pas encore migrés.
 
 ## Matrice des rôles
 
 | Rôle | Accès principal |
 | --- | --- |
-| Proclamateur | Ses propres profil, rapports, records de pionnier, territoires, tâches, affectations de réunion et consentement S-290. |
-| Surveillant de groupe | Ses propres données et les données de son groupe : proclamateurs, rapports, pionniers, territoires, tâches, groupe et visites. |
-| Surveillant du territoire | Groupes et territoires, visites et affectations associées ; ses propres données. Pas de lecture des profils ou rapports des autres proclamateurs. |
-| Secrétaire | Rapports et records de pionnier de la congrégation, lecture des profils nécessaires, tâches qui lui sont attribuées, documents confidentiels, audit et consentements S-290. |
-| Anciens (COBE) | Lecture élargie des données de la congrégation, gestion des réunions et tâches, lecture de l’audit et des consentements. |
-| Administrateur local | Gestion des utilisateurs dans sa congrégation et gestion des données de cette congrégation. |
-| Coordinateur VCM | Programmes, ordres du jour, décisions et affectations de réunion, plus ses propres données. |
-| Administrateur technique | Gestion centralisée des utilisateurs, rôles, invitations, membres et sessions. Aucun accès aux données des congrégations via les tables métier. |
+| Proclamateur | Son propre profil, membre, rapport et tâche. |
+| Surveillant de groupe | Les membres, rapports et tâches de son groupe, plus son propre groupe. |
+| Surveillant du territoire | La gestion des groupes et ses propres données ; pas les membres ou rapports des autres. |
+| Secrétaire | Lecture des membres et rapports de l’assemblée, gestion des rapports, ses propres tâches et l’audit. |
+| Anciens (COBE) | Lecture élargie des membres, rapports et tâches, gestion des tâches et lecture de l’audit. |
+| Administrateur local | Gestion des données principales et des profils de sa congrégation. |
+| Coordinateur VCM | Ses propres données dans ce périmètre. |
+| Administrateur technique | Gestion centralisée des utilisateurs et rôles, sans accès aux données métier des congrégations. |
 
-Les permissions `*_own` sont accordées à tous les rôles de congrégation, sauf `TECHNICAL_ADMIN`. Les permissions partagées restent réservées aux rôles explicitement prévus dans `role_permissions`.
+## Premier compte et inscription
 
-## Isolation et intégrité
+1. Dans le SQL Editor Supabase, récupérer le code aléatoire de `setup_secrets` avec un accès administrateur. Ce code est à usage unique et ne doit pas être commité.
+2. Créer le premier compte depuis le PWA avec ce code, le nom de l’assemblée et son code. Le trigger Auth crée la congrégation et attribue `LOCAL_ADMIN` au premier profil.
+3. Les comptes suivants utilisent le code de l’assemblée et commencent avec le rôle `PROCLAIMER`.
+4. Un administrateur local attribue le groupe et les rôles autorisés. Seuls un administrateur technique ou le service-role peuvent attribuer `LOCAL_ADMIN` ou `TECHNICAL_ADMIN`.
+5. Les rôles nommés doivent configurer la 2FA TOTP dans le PWA. Les policies exigent un token `aal2` et un facteur vérifié.
 
-- Chaque table métier avec `congregation_id` possède une policy restrictive `congregation_isolation`.
-- Les fonctions de contrôle vérifient que les groupes, proclamateurs, territoires, affectations et assignataires appartiennent à la même congrégation.
-- Les profils et sessions multi-congrégations produisent une trace d’audit par congrégation.
-- Les tables `audit_logs`, `data_versions` et `sync_operations` n’autorisent pas les écritures directes des utilisateurs authentifiés. Les écritures sont réservées au backend de confiance ou aux triggers.
-- `audit_logs` est en ajout seul : `INSERT`, `UPDATE` et `DELETE` directs sont retirés des rôles API et un trigger bloque la modification ou la suppression.
+Le trigger ne permet pas à un utilisateur de choisir son rôle ou sa congrégation par les métadonnées de son compte.
 
-## Authentification à deux facteurs
+## Configuration GitHub/Pages
 
-La migration impose `aal2` avec un facteur MFA vérifié pour les frères nommés et les administrateurs. Les tokens sans claim `aal` sont traités comme `aal1`.
+Créer les secrets GitHub suivants sur `YOSHUABYADUNIA/Mon-Assemblee` :
 
-Le parcours client Supabase Auth est :
+- `SUPABASE_URL` : URL API du projet Supabase Mon Assemblée.
+- `SUPABASE_PUBLISHABLE_KEY` : clé publishable du projet, jamais la clé service-role.
 
-1. `supabase.auth.mfa.enroll()` pour enregistrer un facteur TOTP ;
-2. `supabase.auth.mfa.challenge()` pour démarrer le défi ;
-3. `supabase.auth.mfa.verify()` pour vérifier le code ;
-4. actualiser la session pour obtenir un token `aal2`.
+Le workflow `.github/workflows/pages.yml` génère `_site/supabase-config.js` au déploiement. Les valeurs ne sont pas commitées. Le fichier `supabase-config.js` versionné ne contient que des placeholders.
 
-L’activation de MFA dans Supabase Auth et l’enrollment des utilisateurs restent nécessaires. Une interface d’enrollment seule ne suffit pas : les policies RLS bloquent les données sensibles tant que `mfa_satisfied()` est faux. En cas de perte d’accès, utiliser le dashboard ou un processus service-role de confiance pour la récupération, sans contourner les policies par le client.
+## Isolation, audit et MFA
 
-## Consentement S-290
+- Les tables métier sont isolées par `congregation_id` et par le profil actif de l’utilisateur.
+- Les références entre membres, groupes, rapports, tâches et profils sont vérifiées pour empêcher les références entre congrégations.
+- `audit_logs` est en ajout seul et lisible uniquement par les rôles autorisés.
+- Les tables principales ont une policy restrictive MFA. Les profils et rôles permettent la lecture du profil à `aal1`, mais bloquent leur modification pour les rôles nommés sans `aal2`.
 
-La table `publisher_consents` enregistre le formulaire `S-290`, sa version, le consentement, les dates, la personne qui l’a recueilli et les métadonnées. Le proclamateur peut enregistrer son propre consentement ; le secrétaire et l’administrateur local peuvent le gérer pour leur congrégation.
+## Déploiement et limite
 
-Cette implémentation technique ne constitue pas une validation juridique du formulaire S-290.
-
-## Déploiement et retour arrière
-
-1. Sauvegarder la base et vérifier les droits du projet Supabase.
-2. Appliquer la migration sur une branche de développement et exécuter les scénarios de test.
-3. Vérifier les policies, les triggers, les fonctions et les grants avant le projet principal.
-4. Pour revenir en arrière, restaurer la sauvegarde ou appliquer une migration inverse validée ; ne pas supprimer les journaux d’audit.
-
-## Limite du PWA actuel
-
-Le fichier `index.html` utilise encore `localStorage` et un code local de 4 à 6 chiffres. Cette migration backend ne rend pas confidentielles les données déjà stockées dans ce PWA. Il faut connecter le client à Supabase Auth et aux tables protégées, ou ne pas utiliser le PWA local pour des données personnelles sensibles, avant de considérer la confidentialité de bout en bout comme terminée.
+Faire une sauvegarde avant d’appliquer la migration à un projet non vide. Le PWA ne doit pas être présenté comme entièrement migré tant que les autres modules locaux ne sont pas connecté à Supabase.

@@ -1,0 +1,519 @@
+(function () {
+  'use strict';
+
+  const config = window.SUPABASE_CONFIG || {};
+  const MAIN_KEYS = ['members', 'monthlyReports', 'elderTasks'];
+  const TABLE_BY_KEY = {
+    members: 'members',
+    monthlyReports: 'service_reports',
+    elderTasks: 'tasks'
+  };
+  const LOCAL_MODULES_KEY = 'jw_assemblee_modules_v2';
+  let client = null;
+  let hooks = {};
+  let profile = null;
+  let congregationId = null;
+  let syncTimer = null;
+  let syncing = false;
+  let syncQueued = false;
+  let mfaFactorId = null;
+  let handlingSession = false;
+  let synced = emptySynced();
+
+  function emptySynced() {
+    return { members: new Map(), monthlyReports: new Map(), elderTasks: new Map() };
+  }
+
+  function byId(id) {
+    return document.getElementById(id);
+  }
+
+  function isConfigured() {
+    return Boolean(
+      config.url && config.publishableKey
+      && !String(config.url).includes('__SUPABASE_')
+      && !String(config.publishableKey).includes('__SUPABASE_')
+    );
+  }
+
+  function setMessage(text, isError) {
+    const el = byId('supabaseAuthMessage');
+    if (!el) return;
+    el.textContent = text || '';
+    el.style.color = isError ? '#B91C1C' : '#475569';
+  }
+
+  function showPanel(name) {
+    ['login', 'signup', 'mfa', 'pending'].forEach(panel => {
+      const el = byId('supabase' + panel.charAt(0).toUpperCase() + panel.slice(1) + 'Panel');
+      if (el) el.style.display = panel === name ? 'block' : 'none';
+    });
+  }
+
+  function ensureAuthScreen() {
+    if (byId('supabaseAuthScreen')) return;
+    const screen = document.createElement('div');
+    screen.id = 'supabaseAuthScreen';
+    screen.className = 'lock-screen';
+    screen.style.display = 'none';
+    screen.innerHTML = `
+      <style>
+        .supabase-auth-card { max-width: 480px; width: 100%; }
+        .supabase-auth-field { display: block; width: 100%; margin: 10px 0; padding: 11px 12px; border: 1px solid var(--border-strong, #CBD5E1); border-radius: 10px; background: var(--card, #fff); color: var(--text, #0F172A); }
+        .supabase-auth-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+        .supabase-auth-message { min-height: 22px; margin: 10px 0; }
+        .supabase-mfa-qr { max-width: 210px; width: 100%; margin: 10px auto; display: block; }
+        .supabase-mfa-secret { font-size: 12px; word-break: break-all; color: var(--muted, #64748B); }
+      </style>
+      <div class="lock-card supabase-auth-card">
+        <div class="lock-icon">✓</div>
+        <h2>Mon Assemblée</h2>
+        <p>Connectez-vous pour accéder aux données autorisées par votre rôle.</p>
+        <div class="supabase-auth-message" id="supabaseAuthMessage"></div>
+        <div id="supabaseLoginPanel">
+          <label class="supabase-auth-field">E-mail<input class="supabase-auth-field" type="email" id="supabaseLoginEmail" autocomplete="email" placeholder="frere@exemple.org" /></label>
+          <label class="supabase-auth-field">Mot de passe<input class="supabase-auth-field" type="password" id="supabaseLoginPassword" autocomplete="current-password" /></label>
+          <div class="supabase-auth-actions"><button class="btn btn-primary" id="supabaseLoginBtn">Connexion</button></div>
+        </div>
+        <div id="supabaseSignupPanel" style="display:none">
+          <label class="supabase-auth-field">Nom complet<input class="supabase-auth-field" type="text" id="supabaseSignupName" autocomplete="name" /></label>
+          <label class="supabase-auth-field">E-mail<input class="supabase-auth-field" type="email" id="supabaseSignupEmail" autocomplete="email" /></label>
+          <label class="supabase-auth-field">Mot de passe<input class="supabase-auth-field" type="password" id="supabaseSignupPassword" autocomplete="new-password" minlength="8" /></label>
+          <label class="supabase-auth-field">Nom de l’assemblée<input class="supabase-auth-field" type="text" id="supabaseSignupCongregationName" /></label>
+          <label class="supabase-auth-field">Code de l’assemblée<input class="supabase-auth-field" type="text" id="supabaseSignupCongregationCode" /></label>
+          <label class="supabase-auth-field">Code de configuration initiale (premier compte uniquement)<input class="supabase-auth-field" type="password" id="supabaseSignupSetupCode" autocomplete="off" /></label>
+          <div class="supabase-auth-actions"><button class="btn btn-primary" id="supabaseSignupBtn">Créer mon compte</button></div>
+        </div>
+        <div id="supabaseMfaPanel" style="display:none">
+          <p>Votre rôle nécessite la double authentification (2FA).</p>
+          <img class="supabase-mfa-qr" id="supabaseMfaQr" alt="QR code TOTP" style="display:none" />
+          <div class="supabase-mfa-secret" id="supabaseMfaSecret"></div>
+          <label class="supabase-auth-field">Code à 6 chiffres<input class="supabase-auth-field" type="text" id="supabaseMfaCode" inputmode="numeric" maxlength="6" /></label>
+          <div class="supabase-auth-actions">
+            <button class="btn btn-primary" id="supabaseMfaVerifyCodeBtn">Valider le code</button>
+            <button class="btn btn-secondary" id="supabaseMfaEnrollBtn">Configurer la 2FA</button>
+            <button class="btn btn-secondary" id="supabaseMfaVerifyBtn">J’ai déjà un facteur 2FA</button>
+          </div>
+        </div>
+        <div id="supabasePendingPanel" style="display:none">
+          <p>Votre compte est en attente d’attribution à une assemblée par un administrateur.</p>
+          <div class="supabase-auth-actions"><button class="btn btn-secondary" id="supabaseLogoutPending">Déconnexion</button></div>
+        </div>
+        <div class="supabase-auth-actions">
+          <button class="btn btn-secondary btn-sm" id="supabaseToggleAuth">Créer un compte</button>
+          <button class="btn btn-secondary btn-sm" id="supabaseLogoutBtn" style="display:none">Déconnexion</button>
+        </div>
+      </div>`;
+    document.body.insertBefore(screen, document.body.firstChild);
+    byId('supabaseToggleAuth').addEventListener('click', () => {
+      const signup = byId('supabaseSignupPanel').style.display !== 'none';
+      showPanel(signup ? 'login' : 'signup');
+      byId('supabaseToggleAuth').textContent = signup ? 'Créer un compte' : 'J’ai déjà un compte';
+      setMessage('', false);
+    });
+    byId('supabaseLoginBtn').addEventListener('click', login);
+    byId('supabaseSignupBtn').addEventListener('click', signup);
+    byId('supabaseLogoutBtn').addEventListener('click', logout);
+    byId('supabaseLogoutPending').addEventListener('click', logout);
+    byId('supabaseMfaEnrollBtn').addEventListener('click', enrollMfa);
+    byId('supabaseMfaVerifyBtn').addEventListener('click', verifyExistingMfa);
+    byId('supabaseMfaVerifyCodeBtn').addEventListener('click', verifyMfa);
+  }
+
+  function showAuth() {
+    ensureAuthScreen();
+    byId('supabaseAuthScreen').style.display = 'flex';
+    document.querySelector('.app-shell').style.display = 'none';
+    byId('bottomNav').style.display = 'none';
+    byId('lockScreen').style.display = 'none';
+  }
+
+  function showApp() {
+    byId('supabaseAuthScreen').style.display = 'none';
+    document.querySelector('.app-shell').style.display = '';
+    byId('bottomNav').style.display = '';
+  }
+
+  function showLogin() {
+    showAuth();
+    showPanel('login');
+    byId('supabaseLogoutBtn').style.display = 'none';
+    byId('supabaseToggleAuth').style.display = '';
+  }
+
+  function showPending() {
+    showAuth();
+    showPanel('pending');
+    byId('supabaseLogoutBtn').style.display = '';
+    setMessage('Compte en attente de validation par un administrateur.', false);
+  }
+
+  function showMfa() {
+    showAuth();
+    showPanel('mfa');
+    byId('supabaseLogoutBtn').style.display = '';
+    setMessage('Double authentification requise pour votre rôle.', false);
+  }
+
+  async function login() {
+    if (!client) {
+      setMessage('La configuration Supabase est manquante ou invalide.', true);
+      return;
+    }
+    setMessage('Connexion en cours…', false);
+    const { error } = await client.auth.signInWithPassword({
+      email: byId('supabaseLoginEmail').value.trim(),
+      password: byId('supabaseLoginPassword').value
+    });
+    if (error) setMessage(error.message, true);
+  }
+
+  async function signup() {
+    if (!client) {
+      setMessage('La configuration Supabase est manquante ou invalide.', true);
+      return;
+    }
+    const password = byId('supabaseSignupPassword').value;
+    if (password.length < 8) {
+      setMessage('Le mot de passe doit contenir au moins 8 caractères.', true);
+      return;
+    }
+    setMessage('Création du compte…', false);
+    const { data, error } = await client.auth.signUp({
+      email: byId('supabaseSignupEmail').value.trim(),
+      password,
+      options: {
+        data: {
+          full_name: byId('supabaseSignupName').value.trim(),
+          congregation_name: byId('supabaseSignupCongregationName').value.trim(),
+          congregation_code: byId('supabaseSignupCongregationCode').value.trim(),
+          setup_code: byId('supabaseSignupSetupCode').value.trim()
+        }
+      }
+    });
+    if (error) {
+      setMessage(error.message, true);
+      return;
+    }
+    if (data.session) await handleSession(data.session);
+    else setMessage('Vérifiez votre e-mail pour confirmer votre compte.', false);
+  }
+
+  async function logout() {
+    if (client) await client.auth.signOut();
+    reset();
+    showLogin();
+  }
+
+  function reset() {
+    profile = null;
+    congregationId = null;
+    mfaFactorId = null;
+    synced = emptySynced();
+    if (hooks.setState && hooks.normalizeState) hooks.setState(hooks.normalizeState({}));
+  }
+
+  async function handleSession(session) {
+    if (!session || handlingSession) return;
+    handlingSession = true;
+    try {
+      setMessage('Chargement de votre profil…', false);
+      const { data: profileData, error } = await client.from('profiles').select('*').eq('id', session.user.id).maybeSingle();
+      if (error) throw error;
+      if (!profileData) {
+        profile = null;
+        showPending();
+        setMessage('Profil introuvable. Contactez un administrateur.', true);
+        return;
+      }
+      profile = profileData;
+      if (profile.status !== 'active' || !profile.congregation_id) {
+        showPending();
+        return;
+      }
+      congregationId = profile.congregation_id;
+      const { data: mfaOk, error: mfaError } = await client.rpc('mfa_satisfied');
+      if (mfaError) throw mfaError;
+      if (!mfaOk) {
+        showMfa();
+        return;
+      }
+      await loadData();
+    } catch (error) {
+      setMessage(error.message || 'Erreur de chargement Supabase.', true);
+      showAuth();
+    } finally {
+      handlingSession = false;
+    }
+  }
+
+  function readLocalModules() {
+    try {
+      const raw = localStorage.getItem(LOCAL_MODULES_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch (error) {
+      return {};
+    }
+  }
+
+  function rows(response) {
+    if (response.error) throw response.error;
+    return (response.data || []).map(row => {
+      const payload = row.payload || {};
+      const columns = Object.assign({}, row);
+      delete columns.payload;
+      const result = Object.assign({}, payload, columns, { id: payload.id || row.id });
+      if (result.group === undefined && result.group_name !== undefined) result.group = result.group_name;
+      if (result.memberId === undefined && result.member_id !== undefined) result.memberId = result.member_id;
+      if (result.assigneeId === undefined && result.assignee_member_id !== undefined) result.assigneeId = result.assignee_member_id;
+      return result;
+    });
+  }
+
+  function makeSynced(state) {
+    const result = emptySynced();
+    MAIN_KEYS.forEach(key => {
+      result[key] = new Map((state[key] || []).filter(item => item.id).map(item => [item.id, item]));
+    });
+    return result;
+  }
+
+  async function loadData() {
+    setMessage('Chargement de vos données…', false);
+    const [membersResponse, reportsResponse, tasksResponse, congregationResponse] = await Promise.all([
+      client.from('members').select('id, user_id, group_id, group_name, role, payload'),
+      client.from('service_reports').select('id, member_id, owner_user_id, group_id, is_locked, payload'),
+      client.from('tasks').select('id, assignee_user_id, assignee_member_id, group_id, payload'),
+      client.from('congregations').select('name').eq('id', congregationId).maybeSingle()
+    ]);
+    if (congregationResponse.error) throw congregationResponse.error;
+    const next = hooks.normalizeState(readLocalModules());
+    next.congregationName = congregationResponse.data ? congregationResponse.data.name : next.congregationName;
+    next.members = rows(membersResponse);
+    next.monthlyReports = rows(reportsResponse);
+    next.elderTasks = rows(tasksResponse);
+    synced = makeSynced(next);
+    hooks.setState(next);
+    if (hooks.onStateLoaded) hooks.onStateLoaded();
+    showApp();
+    updateRoleUI();
+    hooks.render();
+    setMessage('', false);
+  }
+
+  function updateRoleUI() {
+    const pagesByRole = {
+      PROCLAIMER: ['home', 'vie'],
+      GROUP_OVERSEER: ['home', 'vie', 'coord', 'service'],
+      SERVICE_OVERSEER: ['home', 'service'],
+      SECRETARY: ['home', 'coord', 'secretaire'],
+      COBE: ['home', 'vie', 'coord', 'secretaire', 'service'],
+      LOCAL_ADMIN: ['home', 'vie', 'coord', 'secretaire', 'service'],
+      VCM_COORDINATOR: ['home', 'vie', 'coord'],
+      TECHNICAL_ADMIN: ['home']
+    };
+    const allowed = pagesByRole[profile.role_id] || ['home'];
+    document.querySelectorAll('[data-page], [data-goto]').forEach(el => {
+      const page = el.dataset.page || el.dataset.goto;
+      el.style.display = allowed.includes(page) ? '' : 'none';
+    });
+    if (!allowed.includes('home')) allowed.push('home');
+    let logoutButton = byId('btnSupabaseLogout');
+    if (!logoutButton) {
+      logoutButton = document.createElement('button');
+      logoutButton.id = 'btnSupabaseLogout';
+      logoutButton.className = 'btn btn-secondary btn-sm';
+      logoutButton.textContent = 'Déconnexion';
+      logoutButton.addEventListener('click', logout);
+      document.querySelector('.topbar-actions').appendChild(logoutButton);
+    }
+    logoutButton.style.display = '';
+    byId('btnLockApp').style.display = 'none';
+    const brandSub = document.querySelector('.brand-sub');
+    if (brandSub) brandSub.textContent = 'Supabase • Rôles';
+    const footerNote = document.querySelector('.sidebar-footer div:last-child');
+    if (footerNote) footerNote.textContent = 'Membres, rapports et tâches synchronisés avec Supabase.';
+  }
+
+  function saveState(state) {
+    const localModules = Object.assign({}, state);
+    MAIN_KEYS.forEach(key => delete localModules[key]);
+    try {
+      localStorage.setItem(LOCAL_MODULES_KEY, JSON.stringify(localModules));
+    } catch (error) {}
+    if (client && profile && congregationId) {
+      clearTimeout(syncTimer);
+      syncTimer = setTimeout(() => syncMainData(state), 400);
+    }
+  }
+
+  function findMember(state, id) {
+    return (state.members || []).find(member => member.id === id) || null;
+  }
+
+  function buildRow(key, item, state) {
+    if (key === 'members') {
+      return {
+        id: item.id,
+        congregation_id: congregationId,
+        user_id: item.user_id || null,
+        group_id: item.group_id || null,
+        group_name: item.group || null,
+        role: item.role || 'Proclamateur',
+        payload: item
+      };
+    }
+    if (key === 'monthlyReports') {
+      const member = findMember(state, item.memberId || item.publisherId);
+      return {
+        id: item.id,
+        congregation_id: congregationId,
+        member_id: item.memberId || item.publisherId || null,
+        owner_user_id: item.owner_user_id || item.user_id || (member && member.user_id) || null,
+        group_id: item.group_id || (member && member.group_id) || null,
+        payload: item,
+        is_locked: Boolean(item.is_locked)
+      };
+    }
+    const member = findMember(state, item.assigneeId || item.memberId);
+    return {
+      id: item.id,
+      congregation_id: congregationId,
+      assignee_user_id: item.assignee_user_id || item.assigneeUserId || item.user_id || (member && member.user_id) || null,
+      assignee_member_id: item.assignee_member_id || item.assigneeId || item.memberId || null,
+      group_id: item.group_id || (member && member.group_id) || null,
+      payload: item
+    };
+  }
+
+  async function syncMainData(state) {
+    if (syncing) {
+      syncQueued = true;
+      return;
+    }
+    syncing = true;
+    try {
+      do {
+        syncQueued = false;
+        for (const key of MAIN_KEYS) {
+          const table = TABLE_BY_KEY[key];
+          const current = new Map((state[key] || []).filter(item => item.id).map(item => [item.id, item]));
+          const previous = synced[key];
+          for (const id of previous.keys()) {
+            if (!current.has(id)) {
+              const { error } = await client.from(table).delete().eq('id', id);
+              if (error) throw error;
+            }
+          }
+          for (const [id, item] of current) {
+            if (JSON.stringify(previous.get(id)) === JSON.stringify(item)) continue;
+            const { error } = await client.from(table).upsert(buildRow(key, item, state), { onConflict: 'id' });
+            if (error) throw error;
+          }
+          synced[key] = new Map(current);
+        }
+      } while (syncQueued);
+    } catch (error) {
+      if (hooks.toast) hooks.toast('Synchronisation Supabase : ' + error.message, 'error');
+    } finally {
+      syncing = false;
+    }
+  }
+
+  async function enrollMfa() {
+    if (!client) return;
+    const { data, error } = await client.auth.mfa.enroll({ factorType: 'totp' });
+    if (error) {
+      setMessage(error.message, true);
+      return;
+    }
+    mfaFactorId = data.id;
+    byId('supabaseMfaQr').src = data.totp.qr_code;
+    byId('supabaseMfaQr').style.display = 'block';
+    byId('supabaseMfaSecret').textContent = data.totp.secret;
+    const challenge = await client.auth.mfa.challenge({ factorId: data.id });
+    if (challenge.error) {
+      setMessage(challenge.error.message, true);
+      return;
+    }
+    mfaFactorId = challenge.data.id;
+    setMessage('Scannez le QR code puis saisissez le code à 6 chiffres.', false);
+  }
+
+  async function verifyExistingMfa() {
+    if (!client) return;
+    const { data, error } = await client.auth.mfa.listFactors();
+    if (error) {
+      setMessage(error.message, true);
+      return;
+    }
+    const factors = data.all || [];
+    const factor = factors.find(item => item.status === 'verified') || factors[0];
+    if (!factor) {
+      setMessage('Aucun facteur 2FA enregistré. Configurez d’abord la 2FA.', true);
+      return;
+    }
+    const challenge = await client.auth.mfa.challenge({ factorId: factor.id });
+    if (challenge.error) {
+      setMessage(challenge.error.message, true);
+      return;
+    }
+    mfaFactorId = challenge.data.id;
+    setMessage('Saisissez le code généré par votre application 2FA.', false);
+  }
+
+  async function verifyMfa() {
+    if (!client || !mfaFactorId) {
+      setMessage('Configurez ou sélectionnez d’abord un facteur 2FA.', true);
+      return;
+    }
+    const { error } = await client.auth.mfa.verify({
+      factorId: mfaFactorId,
+      code: byId('supabaseMfaCode').value.trim()
+    });
+    if (error) {
+      setMessage(error.message, true);
+      return;
+    }
+    const refreshed = await client.auth.refreshSession();
+    if (refreshed.error) {
+      setMessage(refreshed.error.message, true);
+      return;
+    }
+    await handleSession(refreshed.data.session);
+  }
+
+  async function init(options) {
+    hooks = options || {};
+    ensureAuthScreen();
+    showAuth();
+    showLogin();
+    if (!isConfigured()) {
+      setMessage('Configuration Supabase manquante. Configurez SUPABASE_URL et SUPABASE_PUBLISHABLE_KEY dans les secrets GitHub/Pages.', true);
+      return;
+    }
+    if (!window.supabase) {
+      setMessage('Le client Supabase ne peut pas être chargé. Vérifiez votre connexion internet.', true);
+      return;
+    }
+    client = window.supabase.createClient(config.url, config.publishableKey, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+    });
+    const sessionResult = await client.auth.getSession();
+    if (sessionResult.error) {
+      setMessage(sessionResult.error.message, true);
+      return;
+    }
+    if (sessionResult.data.session) await handleSession(sessionResult.data.session);
+    client.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT') {
+        reset();
+        showLogin();
+      } else if (session && event !== 'INITIAL_SESSION') {
+        handleSession(session);
+      }
+    });
+  }
+
+  window.SupabaseApp = { init, saveState, enabled: true };
+})();
