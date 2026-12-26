@@ -17,6 +17,7 @@
   let syncing = false;
   let syncQueued = false;
   let mfaFactorId = null;
+  let mfaChallengeId = null;
   let handlingSession = false;
   let synced = emptySynced();
 
@@ -210,6 +211,7 @@
     profile = null;
     congregationId = null;
     mfaFactorId = null;
+    mfaChallengeId = null;
     synced = emptySynced();
     if (hooks.setState && hooks.normalizeState) hooks.setState(hooks.normalizeState({}));
   }
@@ -437,7 +439,7 @@
       setMessage(challenge.error.message, true);
       return;
     }
-    mfaFactorId = challenge.data.id;
+    mfaChallengeId = challenge.data.id;
     setMessage('Scannez le QR code puis saisissez le code à 6 chiffres.', false);
   }
 
@@ -454,22 +456,24 @@
       setMessage('Aucun facteur 2FA enregistré. Configurez d’abord la 2FA.', true);
       return;
     }
+    mfaFactorId = factor.id;
     const challenge = await client.auth.mfa.challenge({ factorId: factor.id });
     if (challenge.error) {
       setMessage(challenge.error.message, true);
       return;
     }
-    mfaFactorId = challenge.data.id;
+    mfaChallengeId = challenge.data.id;
     setMessage('Saisissez le code généré par votre application 2FA.', false);
   }
 
   async function verifyMfa() {
-    if (!client || !mfaFactorId) {
+    if (!client || !mfaFactorId || !mfaChallengeId) {
       setMessage('Configurez ou sélectionnez d’abord un facteur 2FA.', true);
       return;
     }
     const { error } = await client.auth.mfa.verify({
       factorId: mfaFactorId,
+      challengeId: mfaChallengeId,
       code: byId('supabaseMfaCode').value.trim()
     });
     if (error) {
