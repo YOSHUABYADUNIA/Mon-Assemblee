@@ -20,20 +20,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
-      - name: Generate Supabase runtime configuration
+      - name: Prepare static site
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
-        run: |
-          mkdir -p _site
-          cp index.html manifest.json icon.svg icon-maskable.svg sw.js supabase-app.js _site/
-          cp -r vendor _site/
-          cat > _site/supabase-config.js <<EOF
-          window.SUPABASE_CONFIG = {
-            url: "$SUPABASE_URL",
-            publishableKey: "$SUPABASE_PUBLISHABLE_KEY"
-          };
-          EOF
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY || secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          OUTPUT_DIR: _site
+        run: node scripts/prepare-static.mjs
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

@@ -2,7 +2,7 @@
 
 ## Périmètre
 
-La migration `supabase/migrations/2026-12-26_mon_assemblee_auth.sql` initialise le projet Supabase **Mon Assemblée** (`rfbimzvjbwkwmguzxqre`) avec Supabase Auth, les profils, les congrégations, les groupes, les membres, les rapports, les tâches, les rôles, l’audit et les policies RLS.
+La migration `supabase/migrations/2026-12-26_mon_assemblee_auth.sql` initialise le projet Supabase **Mon Assemblée** (`iuesvhqcjkngbdaxybkg`) avec Supabase Auth, les profils, les congrégations, les groupes, les membres, les rapports, les tâches, les rôles, l’audit et les policies RLS.
 
 Le PWA synchronise ce périmètre principal : **membres**, **rapports mensuels** et **tâches**. Les autres modules utilisables progressivement restent dans `jw_assemblee_modules_v2` dans `localStorage` ; ils ne sont pas encore migrés.
 
@@ -36,7 +36,7 @@ Créer les secrets GitHub suivants sur `YOSHUABYADUNIA/Mon-Assemblee` :
 - `SUPABASE_URL` : URL API du projet Supabase Mon Assemblée.
 - `SUPABASE_PUBLISHABLE_KEY` : clé publishable du projet, jamais la clé service-role.
 
-Le workflow `.github/workflows/pages.yml` génère `_site/supabase-config.js` au déploiement. Les valeurs ne sont pas commitées. Le fichier `supabase-config.js` versionné ne contient que des placeholders.
+Le script `scripts/prepare-static.mjs` génère le site statique et injecte les variables au build. Pour Vercel, `vercel.json` exécute ce script et publie `public`. Configurez `SUPABASE_URL` et `SUPABASE_PUBLISHABLE_KEY`, ou `NEXT_PUBLIC_SUPABASE_URL` et `NEXT_PUBLIC_SUPABASE_ANON_KEY`, dans Vercel ou GitHub. Le workflow Pages utilise les mêmes variables. Les valeurs ne sont pas commitées ; le fichier `supabase-config.js` versionné ne contient que des placeholders.
 
 ## Isolation, audit et MFA
 
