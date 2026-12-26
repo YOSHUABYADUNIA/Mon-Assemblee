@@ -1491,7 +1491,14 @@
   <input type="file" id="importFileInput" accept=".json,application/json" class="hidden" />
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-  <script src="supabase-config.js"></script>
+  <script>
+    // Configuration Supabase intégrée directement à la page pour garantir
+    // sa disponibilité sur les hébergements statiques (Vercel et GitHub Pages).
+    window.SUPABASE_CONFIG = {
+      url: 'https://rfbimzvjbwkwmguzxqre.supabase.co',
+      publishableKey: 'sb_publishable_PHxNITTm0EJga1d5ys2e4Q_03NHsSB4'
+    };
+  </script>
   <script src="supabase-app.js"></script>
   <script>
     (function () {
