@@ -25,7 +25,7 @@ Le PWA synchronise ce périmètre principal : **membres**, **rapports mensuels**
 2. Créer le premier compte depuis le PWA avec ce code, le nom de l’assemblée et son code. Le trigger Auth crée la congrégation et attribue `LOCAL_ADMIN` au premier profil.
 3. Les comptes suivants utilisent le code de l’assemblée et commencent avec le rôle `PROCLAIMER`.
 4. Un administrateur local attribue le groupe et les rôles autorisés. Seuls un administrateur technique ou le service-role peuvent attribuer `LOCAL_ADMIN` ou `TECHNICAL_ADMIN`.
-5. Les rôles nommés doivent configurer la 2FA TOTP dans le PWA. Les policies exigent un token `aal2` et un facteur vérifié.
+5. La 2FA TOTP reste disponible dans le PWA, mais n’est plus obligatoire pour les rôles nommés depuis la migration `2026-12-26_disable_mfa.sql`.
 
 Le trigger ne permet pas à un utilisateur de choisir son rôle ou sa congrégation par les métadonnées de son compte.
 
@@ -47,7 +47,7 @@ Le script `scripts/prepare-static.mjs` génère le site statique et injecte les 
 - Les tables métier sont isolées par `congregation_id` et par le profil actif de l’utilisateur.
 - Les références entre membres, groupes, rapports, tâches et profils sont vérifiées pour empêcher les références entre congrégations.
 - `audit_logs` est en ajout seul et lisible uniquement par les rôles autorisés.
-- Les tables principales ont une policy restrictive MFA. Les profils et rôles permettent la lecture du profil à `aal1`, mais bloquent leur modification pour les rôles nommés sans `aal2`.
+- Les policies MFA restent en place, mais la migration `2026-12-26_disable_mfa.sql` rend `requires_mfa()` faux : l’obligation 2FA est désactivée pour tous les rôles. Les facteurs déjà enregistrés ne sont pas supprimés.
 
 ## Déploiement et limite
 
