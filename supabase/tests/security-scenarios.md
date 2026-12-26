@@ -1,56 +1,35 @@
-# Scénarios de validation RLS
+# Scénarios de validation — Mon Assemblée
 
-Exécuter ces scénarios sur une branche de développement Supabase avec deux congrégations isolées et des utilisateurs de test pour chaque rôle. Ne pas utiliser de données de production.
+Exécuter ces scénarios sur un projet Supabase de test avec deux congrégations et des comptes de test. Ne pas utiliser de données de production.
 
-## Isolation
+## Inscription et profil
 
-- Un utilisateur de congrégation A ne lit ni ne modifie aucune ligne de congrégation B.
-- Un changement de `congregation_id` est refusé.
-- Une référence à un groupe, proclamateur, territoire ou utilisateur de l’autre congrégation est refusée.
-- Un administrateur technique ne lit aucune table métier de congrégation.
+- Le premier compte avec le code `setup_secrets` crée la congrégation et reçoit `LOCAL_ADMIN`.
+- Un compte suivant avec le code de congrégation reçoit `PROCLAIMER`.
+- Un code de congrégation inconnu ou absent laisse le profil `pending`.
+- Un utilisateur ne peut pas choisir `LOCAL_ADMIN`, `TECHNICAL_ADMIN` ou une autre congrégation dans les métadonnées de son compte.
 
-## Proclamateur
+## Isolation et rôles
 
-- Lecture et écriture de son propre profil, rapport, pionnier, territoire, tâche, affectation et consentement S-290 : autorisées.
-- Lecture d’un autre proclamateur, de ses rapports, de son consentement ou de ses tâches : refusée.
-- Attribution d’un rôle ou modification du `privilege` de son profil : refusée.
+- Un utilisateur de congrégation A ne lit ni ne modifie aucune donnée de congrégation B.
+- Un proclamateur lit et modifie uniquement son membre, ses rapports et ses tâches.
+- Un surveillant de groupe accède aux membres, rapports et tâches de son groupe, mais pas à un autre groupe.
+- Un surveillant du territoire gère les groupes mais ne lit pas les membres ou rapports des autres.
+- Le secrétaire lit tous les membres et rapports, gère les rapports et ne modifie pas les tâches des autres.
+- Les anciens lisent les données élargies et gèrent les tâches.
+- L’administrateur local gère les profils et les données principales de sa congrégation.
+- L’administrateur technique gère les utilisateurs et rôles sans lire les tables métier.
 
-## Surveillant de groupe
+## Intégrité
 
-- Lecture et écriture des données de son groupe : autorisées.
-- Lecture des données d’un autre groupe : refusée.
-- Modification du groupe ou des proclamateurs d’un autre groupe : refusée.
-- Lecture des consentements et de l’audit de la congrégation : refusée.
+- Changer `congregation_id` est refusé.
+- Référencer un membre, un groupe, un rapport ou un utilisateur d’une autre congrégation est refusé.
+- Un utilisateur non autorisé ne peut pas changer le rôle, le groupe ou le propriétaire d’un enregistrement.
 
-## Surveillant du territoire
+## Audit et MFA
 
-- Gestion des groupes, territoires et visites : autorisée selon les permissions.
-- Lecture des profils et rapports des autres proclamateurs : refusée.
-- Lecture des consentements et de l’audit : refusée.
-
-## Secrétaire et anciens
-
-- Secrétaire : lecture et gestion des rapports et records de pionnier de la congrégation, tâches attribuées, audit et consentements : autorisées.
-- Anciens : lecture élargie, réunions et tâches : autorisées selon la matrice.
-- Aucun des deux ne reçoit la gestion centralisée des utilisateurs.
-
-## Audit
-
-- Modification d’un rapport ou d’un proclamateur produit une ligne `audit_logs` avec ancien et nouvel état.
-- `UPDATE` et `DELETE` sur `audit_logs` sont refusés pour les rôles API.
-- Un proclamateur ne peut pas lire le journal d’audit de la congrégation.
-- Un administrateur technique ne lit que les audits de gestion des utilisateurs.
-
-## S-290
-
-- Le proclamateur enregistre son propre consentement : autorisé.
-- Il enregistre ou modifie le consentement d’un autre proclamateur : refusé.
-- Le secrétaire enregistre le consentement d’un proclamateur de sa congrégation : autorisé.
-- Une référence à un proclamateur d’une autre congrégation : refusée.
-
-## MFA
-
-- Un frère nommé avec `aal1` ou sans facteur vérifié est bloqué sur les données sensibles.
-- Un frère nommé avec `aal2` et un facteur vérifié accède selon son rôle.
-- Un proclamateur non nommé conserve son accès à ses propres données avec `aal1`.
-- Un administrateur technique avec `aal1` ne peut pas modifier les utilisateurs ; avec `aal2`, il gère uniquement les utilisateurs.
+- toute création, modification ou suppression d’un membre, rapport, tâche ou profil produit une entrée `audit_logs` ;
+- `UPDATE` et `DELETE` sur `audit_logs` sont refusés pour les rôles API ;
+- un rôle nommé avec `aal1` ou sans facteur vérifié est bloqué sur les données sensibles ;
+- un rôle nommé avec `aal2` et un facteur vérifié accède selon sa matrice ;
+- un proclamateur non nommé conserve l’accès à ses propres données avec `aal1`.
