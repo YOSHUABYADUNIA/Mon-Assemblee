@@ -2,11 +2,13 @@
   'use strict';
 
   const config = window.SUPABASE_CONFIG || {};
-  const MAIN_KEYS = ['members', 'monthlyReports', 'elderTasks'];
+  const MAIN_KEYS = ['members', 'monthlyReports', 'elderTasks', 'weeks', 'ministryActivities'];
   const TABLE_BY_KEY = {
     members: 'members',
     monthlyReports: 'service_reports',
-    elderTasks: 'tasks'
+    elderTasks: 'tasks',
+    weeks: 'meeting_programs',
+    ministryActivities: 'ministry_activities'
   };
   const LOCAL_MODULES_KEY = 'jw_assemblee_modules_v2';
   let client = null;
@@ -19,10 +21,13 @@
   let mfaFactorId = null;
   let mfaChallengeId = null;
   let handlingSession = false;
+  let platformAdmin = false;
   let synced = emptySynced();
 
   function emptySynced() {
-    return { members: new Map(), monthlyReports: new Map(), elderTasks: new Map() };
+    const result = {};
+    MAIN_KEYS.forEach(key => { result[key] = new Map(); });
+    return result;
   }
 
   function byId(id) {
@@ -210,6 +215,7 @@
   function reset() {
     profile = null;
     congregationId = null;
+    platformAdmin = false;
     mfaFactorId = null;
     mfaChallengeId = null;
     synced = emptySynced();
@@ -235,6 +241,9 @@
         return;
       }
       congregationId = profile.congregation_id;
+      const { data: adminOk, error: adminError } = await client.rpc('is_platform_admin');
+      if (adminError) throw adminError;
+      platformAdmin = Boolean(adminOk);
       const { data: mfaOk, error: mfaError } = await client.rpc('mfa_satisfied');
       if (mfaError) throw mfaError;
       if (!mfaOk) {
@@ -265,28 +274,40 @@
       const payload = row.payload || {};
       const columns = Object.assign({}, row);
       delete columns.payload;
-      const result = Object.assign({}, payload, columns, { id: payload.id || row.id });
+      const result = Object.assign({}, payload, columns, { id: row.id || payload.id });
       if (result.group === undefined && result.group_name !== undefined) result.group = result.group_name;
-      if (result.memberId === undefined && result.member_id !== undefined) result.memberId = result.member_id;
-      if (result.assigneeId === undefined && result.assignee_member_id !== undefined) result.assigneeId = result.assignee_member_id;
+      if (row.member_id !== undefined) result.memberId = row.member_id;
+      if (row.assignee_member_id !== undefined) result.assigneeId = row.assignee_member_id;
+      if (row.bible_studies !== undefined) result.bibleStudies = row.bible_studies;
+      if (row.week_start !== undefined && row.week_start !== null) result.date = row.week_start;
+      if (row.year !== undefined) result.year = row.year;
+      if (row.month !== undefined) result.month = row.month;
+      if (row.hours !== undefined) result.hours = row.hours;
+      if (row.notes !== undefined) result.notes = row.notes;
       return result;
     });
+  }
+
+  function snapshotMap(items) {
+    return new Map((items || []).filter(item => item.id).map(item => [item.id, JSON.parse(JSON.stringify(item))]));
   }
 
   function makeSynced(state) {
     const result = emptySynced();
     MAIN_KEYS.forEach(key => {
-      result[key] = new Map((state[key] || []).filter(item => item.id).map(item => [item.id, item]));
+      result[key] = snapshotMap(state[key]);
     });
     return result;
   }
 
   async function loadData() {
     setMessage('Chargement de vos données…', false);
-    const [membersResponse, reportsResponse, tasksResponse, congregationResponse] = await Promise.all([
+    const [membersResponse, reportsResponse, tasksResponse, weeksResponse, activitiesResponse, congregationResponse] = await Promise.all([
       client.from('members').select('id, user_id, group_id, group_name, role, payload'),
       client.from('service_reports').select('id, member_id, owner_user_id, group_id, is_locked, payload'),
       client.from('tasks').select('id, assignee_user_id, assignee_member_id, group_id, payload'),
+      client.from('meeting_programs').select('id, week_start, payload'),
+      client.from('ministry_activities').select('id, member_id, year, month, hours, bible_studies, notes, payload'),
       client.from('congregations').select('name').eq('id', congregationId).maybeSingle()
     ]);
     if (congregationResponse.error) throw congregationResponse.error;
@@ -295,6 +316,20 @@
     next.members = rows(membersResponse);
     next.monthlyReports = rows(reportsResponse);
     next.elderTasks = rows(tasksResponse);
+    next.weeks = rows(weeksResponse).map(item => Object.assign({}, item, {
+      date: item.date || item.week_start || '',
+      parts: (Array.isArray(item.parts) ? item.parts : []).map(part => Object.assign({}, part, {
+        memberName: part.memberName || (findMember(next, part.memberId) || {}).name || '',
+        partnerName: part.partnerName || (findMember(next, part.partnerId) || {}).name || ''
+      }))
+    }));
+    next.ministryActivities = rows(activitiesResponse).map(item => Object.assign({}, item, {
+      memberId: item.memberId || item.member_id,
+      year: Number(item.year),
+      month: Number(item.month),
+      hours: Number(item.hours) || 0,
+      bibleStudies: Number(item.bibleStudies !== undefined ? item.bibleStudies : item.studies) || 0
+    }));
     synced = makeSynced(next);
     hooks.setState(next);
     if (hooks.onStateLoaded) hooks.onStateLoaded();
@@ -304,23 +339,47 @@
     setMessage('', false);
   }
 
-  function updateRoleUI() {
+  function allowedPages() {
     const pagesByRole = {
-      PROCLAIMER: ['home', 'vie'],
-      GROUP_OVERSEER: ['home', 'vie', 'coord', 'service'],
-      SERVICE_OVERSEER: ['home', 'service'],
-      SECRETARY: ['home', 'coord', 'secretaire'],
-      COBE: ['home', 'vie', 'coord', 'secretaire', 'service'],
-      LOCAL_ADMIN: ['home', 'vie', 'coord', 'secretaire', 'service'],
-      VCM_COORDINATOR: ['home', 'vie', 'coord'],
-      TECHNICAL_ADMIN: ['home']
+      PROCLAIMER: ['home', 'ministry'],
+      GROUP_OVERSEER: ['home', 'vie', 'coord', 'service', 'ministry'],
+      SERVICE_OVERSEER: ['home', 'service', 'ministry'],
+      SECRETARY: ['home', 'coord', 'secretaire', 'ministry'],
+      COBE: ['home', 'vie', 'coord', 'secretaire', 'service', 'ministry'],
+      COBE_COORDINATOR: ['home', 'vie', 'coord', 'ministry'],
+      LOCAL_ADMIN: ['home', 'vie', 'coord', 'secretaire', 'service', 'ministry'],
+      VCM_COORDINATOR: ['home', 'vie', 'coord', 'ministry'],
+      TECHNICAL_ADMIN: ['home', 'ministry']
     };
-    const allowed = pagesByRole[profile.role_id] || ['home'];
+    const allowed = (pagesByRole[profile && profile.role_id] || ['home', 'ministry']).slice();
+    if (!allowed.includes('home')) allowed.push('home');
+    if (!allowed.includes('ministry')) allowed.push('ministry');
+    return allowed;
+  }
+
+  function applyRoleVisibility() {
+    if (!profile) return;
+    const allowed = allowedPages();
     document.querySelectorAll('[data-page], [data-goto]').forEach(el => {
       const page = el.dataset.page || el.dataset.goto;
       el.style.display = allowed.includes(page) ? '' : 'none';
     });
-    if (!allowed.includes('home')) allowed.push('home');
+  }
+
+  function canManageRoles() {
+    return Boolean(profile && (platformAdmin || profile.role_id === 'COBE_COORDINATOR' || profile.role_id === 'TECHNICAL_ADMIN'));
+  }
+
+  function canAssignElevatedRoles() {
+    return Boolean(profile && (platformAdmin || profile.role_id === 'TECHNICAL_ADMIN'));
+  }
+
+  function getProfile() {
+    return profile ? Object.assign({}, profile) : null;
+  }
+
+  function updateRoleUI() {
+    applyRoleVisibility();
     let logoutButton = byId('btnSupabaseLogout');
     if (!logoutButton) {
       logoutButton = document.createElement('button');
@@ -335,7 +394,7 @@
     const brandSub = document.querySelector('.brand-sub');
     if (brandSub) brandSub.textContent = 'Supabase • Rôles';
     const footerNote = document.querySelector('.sidebar-footer div:last-child');
-    if (footerNote) footerNote.textContent = 'Membres, rapports et tâches synchronisés avec Supabase.';
+    if (footerNote) footerNote.textContent = 'Programmes, profils et activité synchronisés avec Supabase.';
   }
 
   function saveState(state) {
@@ -378,6 +437,36 @@
         is_locked: Boolean(item.is_locked)
       };
     }
+    if (key === 'weeks') {
+      const payload = Object.assign({}, item, {
+        parts: (item.parts || []).map(part => Object.assign({}, part, {
+          memberName: part.memberName || (findMember(state, part.memberId) || {}).name || '',
+          partnerName: part.partnerName || (findMember(state, part.partnerId) || {}).name || ''
+        }))
+      });
+      return {
+        id: item.id,
+        congregation_id: congregationId,
+        week_start: item.date || item.week_start || null,
+        payload
+      };
+    }
+    if (key === 'ministryActivities') {
+      const member = findMember(state, item.memberId);
+      const month = Number(item.month);
+      const year = Number(item.year || (item.month && String(item.month).slice(0, 4)));
+      return {
+        id: item.id,
+        congregation_id: congregationId,
+        member_id: item.memberId || (member && member.id) || null,
+        year,
+        month,
+        hours: Number(item.hours) || 0,
+        bible_studies: Number(item.bibleStudies !== undefined ? item.bibleStudies : item.studies) || 0,
+        notes: item.notes || null,
+        payload: item
+      };
+    }
     const member = findMember(state, item.assigneeId || item.memberId);
     return {
       id: item.id,
@@ -400,6 +489,7 @@
         syncQueued = false;
         for (const key of MAIN_KEYS) {
           const table = TABLE_BY_KEY[key];
+          if (key === 'weeks') state[key] = (state[key] || []).map(item => buildRow(key, item, state).payload);
           const current = new Map((state[key] || []).filter(item => item.id).map(item => [item.id, item]));
           const previous = synced[key];
           for (const id of previous.keys()) {
@@ -413,7 +503,7 @@
             const { error } = await client.from(table).upsert(buildRow(key, item, state), { onConflict: 'id' });
             if (error) throw error;
           }
-          synced[key] = new Map(current);
+          synced[key] = snapshotMap(Array.from(current.values()));
         }
       } while (syncQueued);
     } catch (error) {
@@ -488,6 +578,41 @@
     await handleSession(refreshed.data.session);
   }
 
+  async function listRoles() {
+    const { data, error } = await client.from('roles').select('id, label_fr, is_appointed').order('label_fr');
+    if (error) throw error;
+    return data || [];
+  }
+
+  async function listProfiles() {
+    const { data, error } = await client.from('profiles').select('id, full_name, email, role_id, congregation_id, group_id, status').order('full_name');
+    if (error) throw error;
+    return data || [];
+  }
+
+  async function updateOwnProfile(changes) {
+    if (!profile) throw new Error('Aucun profil connecté.');
+    const values = {};
+    if (changes.full_name !== undefined) values.full_name = String(changes.full_name).trim();
+    if (changes.phone !== undefined) values.phone = String(changes.phone).trim() || null;
+    if (!values.full_name) throw new Error('Le nom complet est obligatoire.');
+    const { data, error } = await client.from('profiles').update(values).eq('id', profile.id).select('*').maybeSingle();
+    if (error) throw error;
+    if (!data) throw new Error('Profil introuvable ou modification refusée.');
+    profile = data;
+    await loadData();
+    return profile;
+  }
+
+  async function assignRole(profileId, roleId) {
+    if (!canManageRoles()) throw new Error('Vous n’êtes pas autorisé à attribuer des rôles.');
+    if (profileId === profile.id && !platformAdmin) throw new Error('Vous ne pouvez pas modifier votre propre rôle.');
+    const { data, error } = await client.from('profiles').update({ role_id: roleId }).eq('id', profileId).select('*').maybeSingle();
+    if (error) throw error;
+    if (!data) throw new Error('Profil introuvable.');
+    return data;
+  }
+
   async function init(options) {
     hooks = options || {};
     ensureAuthScreen();
@@ -520,5 +645,18 @@
     });
   }
 
-  window.SupabaseApp = { init, saveState, enabled: true };
+  window.SupabaseApp = {
+    init,
+    saveState,
+    loadData,
+    getProfile,
+    canManageRoles,
+    canAssignElevatedRoles,
+    applyRoleVisibility,
+    listRoles,
+    listProfiles,
+    updateOwnProfile,
+    assignRole,
+    enabled: true
+  };
 })();
