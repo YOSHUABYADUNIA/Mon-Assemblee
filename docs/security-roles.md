@@ -29,6 +29,10 @@ Le PWA synchronise ce périmètre principal : **membres**, **rapports mensuels**
 
 Le trigger ne permet pas à un utilisateur de choisir son rôle ou sa congrégation par les métadonnées de son compte.
 
+## Confirmation e-mail et Vercel
+
+Le PWA utilise `window.location.origin` comme `emailRedirectTo`. Dans **Supabase Dashboard → Authentication → Settings → URL Configuration**, définissez **Site URL** et **Redirect URLs** avec l’URL Vercel de production, par exemple `https://votre-projet.vercel.app/**`. Ajoutez aussi `http://localhost:3000/**` pour le développement local si nécessaire, puis renvoyez l’e-mail de confirmation.
+
 ## Configuration GitHub/Pages
 
 Créer les secrets GitHub suivants sur `YOSHUABYADUNIA/Mon-Assemblee` :
