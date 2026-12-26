@@ -27,6 +27,7 @@ jobs:
         run: |
           mkdir -p _site
           cp index.html manifest.json icon.svg icon-maskable.svg sw.js supabase-app.js _site/
+          cp -r vendor _site/
           cat > _site/supabase-config.js <<EOF
           window.SUPABASE_CONFIG = {
             url: "$SUPABASE_URL",
