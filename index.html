@@ -1562,6 +1562,12 @@
         return parts[2] + '/' + parts[1] + '/' + parts[0];
       }
 
+      function formatDateTimeFr(value) {
+        if (!value) return '—';
+        const date = new Date(value);
+        return Number.isNaN(date.getTime()) ? formatDateFr(value) : date.toLocaleDateString('fr-FR');
+      }
+
       function getDefaultData() {
         return {
           congregationName: "Mon Assemblée Locale",
@@ -1574,6 +1580,8 @@
           publicTalkPrograms: [],
           monthlyReports: [],
           ministryActivities: [],
+          assemblyPublications: [],
+          assemblyRequests: [],
           secretaryAdmin: [],
           meetingAttendance: [],
           publications: [],
@@ -1586,7 +1594,7 @@
 
       const ARRAY_FIELDS = [
         'members', 'weeks', 'elderMeetings', 'soundAssignments', 'elderTasks', 'publicTalkPrograms',
-        'monthlyReports', 'ministryActivities', 'secretaryAdmin', 'meetingAttendance', 'publications', 'accounts', 'audits', 'groupVisits', 'territories'
+        'monthlyReports', 'ministryActivities', 'assemblyPublications', 'assemblyRequests', 'secretaryAdmin', 'meetingAttendance', 'publications', 'accounts', 'audits', 'groupVisits', 'territories'
       ];
 
       /* Fusionne des données importées/lues avec les valeurs par défaut :
@@ -1696,6 +1704,8 @@
           'Programmé': ['badge-primary', 'Programmé'],
           'À faire': ['badge-warning', 'À faire'],
           'En attente': ['badge-warning', 'En attente'],
+          'Résolu': ['badge-success', 'Résolu'],
+          'Rejeté': ['badge-danger', 'Rejeté'],
           'Attribué': ['badge-info', 'Attribué'],
           'Libre': ['badge-neutral', 'Libre'],
           'À revoir': ['badge-danger', 'À revoir'],
@@ -1788,10 +1798,10 @@
       function renderRoleMemberBanner(roleLabel) {
         return `
           <div class="role-member-banner">
-            <span><strong>${esc(roleLabel)}</strong> : vous pouvez ajouter ou modifier les membres à tout moment.</span>
+            <span><strong>${esc(roleLabel)}</strong> : ${canManageAssemblyMembers() ? 'vous pouvez ajouter ou modifier les membres à tout moment.' : 'vous pouvez consulter les informations autorisées.'}</span>
             <div class="flex gap-2">
               <button class="btn btn-secondary btn-sm" data-action="view-members">Voir (${state.members.length})</button>
-              <button class="btn btn-primary btn-sm" data-action="add-member">+ Ajouter membre</button>
+              ${canManageAssemblyMembers() ? `<button class="btn btn-primary btn-sm" data-action="add-member">+ Ajouter membre</button>` : ''}
             </div>
           </div>
         `;
@@ -1870,6 +1880,7 @@
              <button class="btn btn-primary" id="mAddNew">+ Nouveau membre</button>`
           );
 
+          if (window.SupabaseApp && window.SupabaseApp.applyRoleVisibility) window.SupabaseApp.applyRoleVisibility();
           document.getElementById('mClose').addEventListener('click', closeModal);
           document.getElementById('mAddNew').addEventListener('click', () => openMemberFormModal());
           document.getElementById('mSearchInput').addEventListener('input', (e) => {
@@ -1903,6 +1914,10 @@
       }
 
       function openMemberFormModal(memberId) {
+        if (!memberId && currentSupabaseProfile() && !canManageAssemblyMembers()) {
+          toast('Les proclamateurs ne peuvent pas ajouter de membres.', 'error');
+          return;
+        }
         const existing = memberId ? getMember(memberId) : null;
         const m = existing || { name: '', gender: 'H', role: 'Proclamateur', group: 'Groupe 1', phone: '', notes: '' };
         const body = `
@@ -1985,6 +2000,17 @@
         return window.SupabaseApp && window.SupabaseApp.getProfile ? window.SupabaseApp.getProfile() : null;
       }
 
+      function canManageAssemblyMembers() {
+        const profile = currentSupabaseProfile();
+        if (!profile) return true;
+        return Boolean(window.SupabaseApp && window.SupabaseApp.canManageMembers && window.SupabaseApp.canManageMembers());
+      }
+
+      function canPublishAssembly() {
+        const profile = currentSupabaseProfile();
+        return Boolean(profile && window.SupabaseApp && window.SupabaseApp.canPublishAssemblyContent && window.SupabaseApp.canPublishAssemblyContent());
+      }
+
       function currentRoleLabel(roleId) {
         const labels = {
           PROCLAIMER: 'Proclamateur',
@@ -2018,6 +2044,10 @@
         const recordedMonths = activities.filter(item => (Number(item.hours) || 0) > 0 || (Number(item.bibleStudies !== undefined ? item.bibleStudies : item.studies) || 0) > 0).length;
         const weeks = state.weeks.slice().sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
         const canManageRoles = Boolean(window.SupabaseApp && window.SupabaseApp.canManageRoles && window.SupabaseApp.canManageRoles());
+        const canPublish = canPublishAssembly();
+        const publications = (state.assemblyPublications || []).slice().sort((a, b) => String(b.publishedAt || '').localeCompare(String(a.publishedAt || '')));
+        const requests = (state.assemblyRequests || []).slice().sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+        const myTerritories = member ? state.territories.filter(territory => territory.memberId === member.id) : [];
         const activityRows = MONTH_NAMES.map((name, index) => {
           const month = index + 1;
           const activity = activities.find(item => Number(item.month) === month);
@@ -2048,6 +2078,43 @@
             <div class="text-sm text-muted">${assignments || 'Aucune attribution enregistrée.'}</div>
           </div>`;
         }).join('') : `<div class="empty-state"><strong>Aucun programme publié</strong>Le programme des réunions apparaîtra ici après sa création.</div>`;
+        const publicationHtml = publications.length ? publications.map(item => `
+          <div class="item-row">
+            <div class="item-row-top">
+              <div>
+                <div class="item-title">${esc(item.title)}</div>
+                <div class="item-sub">${esc(item.authorName || 'Publication de l’assemblée')} • ${esc(currentRoleLabel(item.authorRole))} • ${formatDateTimeFr(item.publishedAt)}</div>
+              </div>
+            </div>
+            <div class="text-sm" style="white-space:pre-wrap;">${esc(item.content)}</div>
+          </div>
+        `).join('') : `<div class="empty-state"><strong>Aucune publication</strong>Les publications des responsables apparaîtront ici.</div>`;
+        const requestHtml = requests.length ? requests.map(item => `
+          <div class="item-row">
+            <div class="item-row-top">
+              <div>
+                <div class="item-title">${esc(item.title)}</div>
+                <div class="item-sub">${item.requestType === 'publication' ? 'Demande de publication' : 'Avis'} • ${esc(item.memberName || getMemberName(item.memberId, 'Moi'))} • ${formatDateTimeFr(item.createdAt)}</div>
+              </div>
+              ${statusBadge(item.status)}
+            </div>
+            <div class="text-sm" style="white-space:pre-wrap;">${esc(item.content)}</div>
+            ${item.response ? `<div class="text-sm mt-2"><strong>Réponse :</strong> ${esc(item.response)}</div>` : ''}
+          </div>
+        `).join('') : `<div class="empty-state"><strong>Aucune demande ou aucun avis</strong>Vous pouvez en envoyer un aux responsables.</div>`;
+        const territoryHtml = myTerritories.length ? myTerritories.map(territory => `
+          <div class="item-row">
+            <div class="item-row-top">
+              <div>
+                <div class="item-title">${esc(territory.code)} — ${esc(territory.name)}</div>
+                <div class="item-sub">${esc(territory.area || 'Zone non précisée')} • Attribué le ${formatDateFr(territory.assignedDate)}</div>
+              </div>
+              ${statusBadge(territory.status)}
+            </div>
+            <div class="text-sm">Progression : <strong>${Number(territory.progress) || 0}%</strong></div>
+            ${territory.notes ? `<div class="text-sm text-muted mt-2">${esc(territory.notes)}</div>` : ''}
+          </div>
+        `).join('') : `<div class="empty-state"><strong>Aucun territoire attribué</strong>Votre territoire apparaîtra ici après attribution par le responsable de service.</div>`;
 
         el.innerHTML = `
           <div class="card mb-3">
@@ -2098,6 +2165,38 @@
             <div class="item-list">${programHtml}</div>
           </div>
 
+          <div class="card mb-3">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">Mon territoire</h3>
+                <p class="card-desc">Territoire attribué à votre fiche membre par le responsable de service.</p>
+              </div>
+            </div>
+            <div class="item-list">${territoryHtml}</div>
+          </div>
+
+          <div class="card mb-3">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">Publications de l’assemblée</h3>
+                <p class="card-desc">Annonces et publications partagées par les coordinateurs, le secrétaire et les responsables.</p>
+              </div>
+              ${canPublish ? `<button class="btn btn-primary btn-sm" id="btnPublishAssembly">+ Publier</button>` : ''}
+            </div>
+            <div class="item-list">${publicationHtml}</div>
+          </div>
+
+          <div class="card mb-3">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">Demandes et avis de l’assemblée</h3>
+                <p class="card-desc">Envoyez une demande de publication ou partagez votre avis avec l’assemblée locale.</p>
+              </div>
+              ${member ? `<button class="btn btn-primary btn-sm" id="btnNewAssemblyRequest">+ Demande / avis</button>` : ''}
+            </div>
+            <div class="item-list">${requestHtml}</div>
+          </div>
+
           ${canManageRoles ? `<div class="card">
             <div class="card-header">
               <div>
@@ -2131,8 +2230,94 @@
             if (week) openWeekSummaryModal(week);
           });
         });
+        const publishButton = document.getElementById('btnPublishAssembly');
+        if (publishButton) publishButton.addEventListener('click', openAssemblyPublicationModal);
+        const requestButton = document.getElementById('btnNewAssemblyRequest');
+        if (requestButton) requestButton.addEventListener('click', openAssemblyRequestModal);
         const manageButton = document.getElementById('btnManageRoles');
         if (manageButton) manageButton.addEventListener('click', openRoleManagementModal);
+      }
+
+      function openAssemblyPublicationModal() {
+        const profile = currentSupabaseProfile();
+        if (!profile || !canPublishAssembly()) {
+          toast('Votre rôle ne permet pas de publier dans l’assemblée.', 'error');
+          return;
+        }
+        openModal(
+          'Publier dans l’assemblée',
+          `<div class="form-grid">
+            <div class="form-group"><label for="apTitle">Titre *</label><input type="text" id="apTitle" placeholder="Ex. Annonce de la réunion" /></div>
+            <div class="form-group"><label for="apContent">Contenu *</label><textarea id="apContent" placeholder="Écrivez le message à partager avec l’assemblée"></textarea></div>
+          </div>`,
+          `<button class="btn btn-secondary" id="apCancel">Annuler</button><button class="btn btn-primary" id="apSave">Publier</button>`
+        );
+        document.getElementById('apCancel').addEventListener('click', closeModal);
+        document.getElementById('apSave').addEventListener('click', () => {
+          const title = document.getElementById('apTitle').value.trim();
+          const content = document.getElementById('apContent').value.trim();
+          if (!title || !content) {
+            toast('Le titre et le contenu sont obligatoires.', 'error');
+            return;
+          }
+          state.assemblyPublications.unshift({
+            id: uid('ap'),
+            authorUserId: profile.id,
+            authorName: profile.full_name || '',
+            authorRole: profile.role_id,
+            title,
+            content,
+            publishedAt: new Date().toISOString()
+          });
+          saveState();
+          closeModal();
+          renderMinistry();
+          toast('Publication partagée avec l’assemblée.', 'success');
+        });
+      }
+
+      function openAssemblyRequestModal() {
+        const profile = currentSupabaseProfile();
+        const member = getOwnMember() || (!profile && state.members.length ? state.members[0] : null);
+        if (!member) {
+          toast('Votre fiche membre n’est pas encore disponible.', 'error');
+          return;
+        }
+        openModal(
+          'Envoyer une demande ou un avis',
+          `<div class="form-grid">
+            <div class="form-group"><label for="arType">Type *</label><select id="arType"><option value="publication">Demande de publication</option><option value="avis">Donner mon avis</option></select></div>
+            <div class="form-group"><label for="arTitle">Titre *</label><input type="text" id="arTitle" placeholder="Ex. Publication sur la famille" /></div>
+            <div class="form-group"><label for="arContent">Message *</label><textarea id="arContent" placeholder="Décrivez votre demande ou votre avis"></textarea></div>
+          </div>`,
+          `<button class="btn btn-secondary" id="arCancel">Annuler</button><button class="btn btn-primary" id="arSave">Envoyer</button>`
+        );
+        document.getElementById('arCancel').addEventListener('click', closeModal);
+        document.getElementById('arSave').addEventListener('click', () => {
+          const title = document.getElementById('arTitle').value.trim();
+          const content = document.getElementById('arContent').value.trim();
+          if (!title || !content) {
+            toast('Le titre et le message sont obligatoires.', 'error');
+            return;
+          }
+          state.assemblyRequests.unshift({
+            id: uid('ar'),
+            memberId: member.id,
+            memberName: member.name || '',
+            authorUserId: profile ? profile.id : null,
+            authorName: profile ? (profile.full_name || member.name || '') : (member.name || ''),
+            requestType: document.getElementById('arType').value,
+            title,
+            content,
+            status: 'En attente',
+            response: '',
+            createdAt: new Date().toISOString()
+          });
+          saveState();
+          closeModal();
+          renderMinistry();
+          toast('Demande ou avis envoyé.', 'success');
+        });
       }
 
       function openOwnProfileModal() {
@@ -2434,7 +2619,7 @@
                 Importer JSON
               </button>
               <button class="btn btn-secondary btn-sm" data-action="view-members">
-                Gérer les membres (${state.members.length})
+                ${canManageAssemblyMembers() ? 'Gérer' : 'Voir'} les membres (${state.members.length})
               </button>
               <button class="btn btn-secondary btn-sm" id="btnChangeCode">🔑 Changer le code d'accès</button>
               <button class="btn btn-danger btn-sm" id="btnResetDemo">Tout effacer</button>
@@ -4117,7 +4302,7 @@
                     <div class="item-row-top">
                       <div>
                         <div class="item-title"><span class="badge badge-primary" style="margin-right:4px;">${esc(t.code)}</span> ${esc(t.name)}</div>
-                        <div class="item-sub">${esc(t.area || 'Secteur non précisé')} • Membre : <strong>${esc(getMemberName(t.memberId, 'Disponible'))}</strong></div>
+                        <div class="item-sub">${esc(t.area || 'Secteur non précisé')} • Membre : <strong>${esc(t.memberName || getMemberName(t.memberId, 'Disponible'))}</strong></div>
                       </div>
                       <div class="flex items-center gap-1">
                         ${statusBadge(t.status)}
@@ -4295,6 +4480,7 @@
             name,
             area: document.getElementById('trArea').value.trim(),
             memberId,
+            memberName: (state.members.find(member => member.id === memberId) || {}).name || '',
             assignedDate: memberId ? document.getElementById('trAssigned').value : '',
             dueDate: document.getElementById('trDue').value,
             progress,

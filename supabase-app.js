@@ -2,13 +2,16 @@
   'use strict';
 
   const config = window.SUPABASE_CONFIG || {};
-  const MAIN_KEYS = ['members', 'monthlyReports', 'elderTasks', 'weeks', 'ministryActivities'];
+  const MAIN_KEYS = ['members', 'monthlyReports', 'elderTasks', 'weeks', 'ministryActivities', 'assemblyPublications', 'assemblyRequests', 'territories'];
   const TABLE_BY_KEY = {
     members: 'members',
     monthlyReports: 'service_reports',
     elderTasks: 'tasks',
     weeks: 'meeting_programs',
-    ministryActivities: 'ministry_activities'
+    ministryActivities: 'ministry_activities',
+    assemblyPublications: 'assembly_publications',
+    assemblyRequests: 'assembly_requests',
+    territories: 'territories'
   };
   const LOCAL_MODULES_KEY = 'jw_assemblee_modules_v2';
   let client = null;
@@ -284,6 +287,15 @@
       if (row.month !== undefined) result.month = row.month;
       if (row.hours !== undefined) result.hours = row.hours;
       if (row.notes !== undefined) result.notes = row.notes;
+      if (row.author_user_id !== undefined) result.authorUserId = row.author_user_id;
+      if (row.author_name !== undefined) result.authorName = row.author_name;
+      if (row.author_role !== undefined) result.authorRole = row.author_role;
+      if (row.member_name !== undefined) result.memberName = row.member_name;
+      if (row.request_type !== undefined) result.requestType = row.request_type;
+      if (row.published_at !== undefined) result.publishedAt = row.published_at;
+      if (row.assigned_date !== undefined) result.assignedDate = row.assigned_date;
+      if (row.due_date !== undefined) result.dueDate = row.due_date;
+      if (row.created_at !== undefined) result.createdAt = row.created_at;
       return result;
     });
   }
@@ -302,12 +314,15 @@
 
   async function loadData() {
     setMessage('Chargement de vos données…', false);
-    const [membersResponse, reportsResponse, tasksResponse, weeksResponse, activitiesResponse, congregationResponse] = await Promise.all([
+    const [membersResponse, reportsResponse, tasksResponse, weeksResponse, activitiesResponse, publicationsResponse, requestsResponse, territoriesResponse, congregationResponse] = await Promise.all([
       client.from('members').select('id, user_id, group_id, group_name, role, payload'),
       client.from('service_reports').select('id, member_id, owner_user_id, group_id, is_locked, payload'),
       client.from('tasks').select('id, assignee_user_id, assignee_member_id, group_id, payload'),
       client.from('meeting_programs').select('id, week_start, payload'),
       client.from('ministry_activities').select('id, member_id, year, month, hours, bible_studies, notes, payload'),
+      client.from('assembly_publications').select('id, author_user_id, author_name, author_role, title, content, published_at, payload'),
+      client.from('assembly_requests').select('id, member_id, member_name, author_user_id, author_name, request_type, title, content, status, response, created_at, payload'),
+      client.from('territories').select('id, member_id, member_name, code, name, area, assigned_date, due_date, progress, status, notes, payload'),
       client.from('congregations').select('name').eq('id', congregationId).maybeSingle()
     ]);
     if (congregationResponse.error) throw congregationResponse.error;
@@ -330,6 +345,9 @@
       hours: Number(item.hours) || 0,
       bibleStudies: Number(item.bibleStudies !== undefined ? item.bibleStudies : item.studies) || 0
     }));
+    next.assemblyPublications = rows(publicationsResponse);
+    next.assemblyRequests = rows(requestsResponse);
+    next.territories = rows(territoriesResponse);
     synced = makeSynced(next);
     hooks.setState(next);
     if (hooks.onStateLoaded) hooks.onStateLoaded();
@@ -364,6 +382,20 @@
       const page = el.dataset.page || el.dataset.goto;
       el.style.display = allowed.includes(page) ? '' : 'none';
     });
+    const manageMembers = canManageMembers();
+    const quickAdd = byId('btnQuickAddMember');
+    if (quickAdd) quickAdd.style.display = manageMembers ? '' : 'none';
+    document.querySelectorAll('[data-action="add-member"], #mAddNew, [data-edit-member], [data-del-member]').forEach(el => {
+      el.style.display = manageMembers ? '' : 'none';
+    });
+  }
+
+  function canManageMembers() {
+    return Boolean(profile && (profile.role_id === 'LOCAL_ADMIN' || profile.role_id === 'GROUP_OVERSEER'));
+  }
+
+  function canPublishAssemblyContent() {
+    return Boolean(profile && ['COBE_COORDINATOR', 'SECRETARY', 'VCM_COORDINATOR', 'SERVICE_OVERSEER', 'COBE', 'LOCAL_ADMIN'].includes(profile.role_id));
   }
 
   function canManageRoles() {
@@ -463,6 +495,55 @@
         month,
         hours: Number(item.hours) || 0,
         bible_studies: Number(item.bibleStudies !== undefined ? item.bibleStudies : item.studies) || 0,
+        notes: item.notes || null,
+        payload: item
+      };
+    }
+    if (key === 'assemblyPublications') {
+      return {
+        id: item.id,
+        congregation_id: congregationId,
+        author_user_id: item.authorUserId || item.author_user_id || (profile && profile.id) || null,
+        author_name: item.authorName || item.author_name || (profile && profile.full_name) || '',
+        author_role: item.authorRole || item.author_role || (profile && profile.role_id) || 'PROCLAIMER',
+        title: item.title || '',
+        content: item.content || '',
+        published_at: item.publishedAt || item.published_at || new Date().toISOString(),
+        payload: item
+      };
+    }
+    if (key === 'assemblyRequests') {
+      const member = findMember(state, item.memberId);
+      return {
+        id: item.id,
+        congregation_id: congregationId,
+        member_id: item.memberId || (member && member.id) || null,
+        member_name: item.memberName || item.member_name || (member && member.name) || '',
+        author_user_id: item.authorUserId || item.author_user_id || (profile && profile.id) || null,
+        author_name: item.authorName || item.author_name || (profile && profile.full_name) || '',
+        request_type: item.requestType || item.request_type || 'avis',
+        title: item.title || '',
+        content: item.content || '',
+        status: item.status || 'En attente',
+        response: item.response || null,
+        created_at: item.createdAt || item.created_at || new Date().toISOString(),
+        payload: item
+      };
+    }
+    if (key === 'territories') {
+      const member = findMember(state, item.memberId);
+      return {
+        id: item.id,
+        congregation_id: congregationId,
+        member_id: item.memberId || null,
+        member_name: item.memberName || item.member_name || (member && member.name) || null,
+        code: item.code || '',
+        name: item.name || '',
+        area: item.area || null,
+        assigned_date: item.assignedDate || item.assigned_date || null,
+        due_date: item.dueDate || item.due_date || null,
+        progress: Number(item.progress) || 0,
+        status: item.status || 'Libre',
         notes: item.notes || null,
         payload: item
       };
@@ -652,6 +733,8 @@
     getProfile,
     canManageRoles,
     canAssignElevatedRoles,
+    canManageMembers,
+    canPublishAssemblyContent,
     applyRoleVisibility,
     listRoles,
     listProfiles,
