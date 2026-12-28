@@ -151,3 +151,23 @@ Aucune table, migration, donnée Supabase, clé ou donnée de stockage local n'a
 Le workflow doit s'exécuter sur la Pull Request. Il faut ensuite vérifier le rendu réel sur Vercel Preview et Android, notamment l'installation PWA, l'écran de connexion, le mode sombre et les parcours des différents rôles. Aucun test visuel sur appareil ni test de bout en bout connecté à Supabase n'est déclaré comme réalisé à ce stade.
 
 La refonte des modules, l'amélioration des parcours métier et la migration des données locales restent des étapes distinctes, à réaliser après validation de cette tranche.
+
+## 6. Tranche UX — espaces fonctionnels et navigation
+
+Branche : `modernisation/espaces-fonctionnels-v1`.
+
+- La page d'accueil présente les espaces fonctionnels comme des destinations de travail, avec un libellé plus explicite.
+- Les cartes d'espace disposent d'une hauteur minimale et d'une meilleure hiérarchie pour faciliter l'activation tactile sur téléphone.
+- Les styles de focus clavier sont renforcés pour les cartes et les commandes de navigation.
+- La navigation expose désormais la page active avec `aria-current="page"`, en complément de l'état visuel.
+- Les espacements et badges des cartes sont adaptés aux très petits écrans.
+- Le tableau de bord ne prétend plus que l'application est « hors ligne actif » ni que toutes les données restent sur l'appareil. Le texte décrit désormais une vue d'ensemble de coordination. La disponibilité réelle des fonctions dépend toujours du module et de la synchronisation.
+
+Cette tranche ne modifie ni les règles métier, ni les structures de données, ni les tables/migrations Supabase, ni les clés de stockage local.
+
+### Contrôles à effectuer
+
+- Vérifier visuellement les espaces Accueil, Mon espace, Vie chrétienne, COBE, Secrétariat et Service sur Android et ordinateur.
+- Vérifier l'accès aux cartes par clavier et la présence de `aria-current` sur la destination active.
+- Exécuter le workflow GitHub Actions et contrôler le résultat avant toute fusion.
+- Tester les parcours de chaque rôle avec des comptes de test ; aucune validation réelle des droits métier n'est revendiquée par cette tranche.
