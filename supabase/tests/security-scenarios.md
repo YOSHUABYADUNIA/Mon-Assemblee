@@ -38,7 +38,7 @@ Exécuter ces scénarios sur un projet Supabase de test avec deux congrégations
 - Un proclamateur ne lit que son territoire assigné ; un responsable de service peut attribuer un territoire à un membre de sa congrégation.
 - Un administrateur technique ne peut pas avoir `congregation_id` ou `group_id` non nul, ni être lié à une fiche `members`.
 - Un administrateur technique ne peut pas attribuer un autre rôle d’accès que `COBE_COORDINATOR` via `profiles.role_id`.
-- Un administrateur technique peut créer, modifier ou suspendre une assemblée via `congregations`, mais ne peut pas la supprimer via l’API.
+- Un administrateur technique peut créer, modifier ou suspendre une assemblée via `congregations`, mais ne peut pas la supprimer, la tronquer ou modifier son schéma via l’API.
 - Un membre ne peut avoir qu’une fonction dans `member_functions` et qu’une attribution de prédication dans `ministry_assignments`.
 - Un membre peut avoir plusieurs rôles dans `member_assembly_roles`, chacun avec son adjoint lorsqu’il s’agit d’un rôle principal.
 - Un coordinateur COBE ne peut pas attribuer `COBE_COORDINATOR`, `LOCAL_ADMIN` ou `TECHNICAL_ADMIN`, mais peut gérer les attributions de sa propre congrégation.

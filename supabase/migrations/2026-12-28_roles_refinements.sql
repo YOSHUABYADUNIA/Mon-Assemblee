@@ -5,6 +5,7 @@ alter table public.ministry_assignments add constraint ministry_assignments_one_
 
 grant insert, update on public.congregations to authenticated;
 revoke delete on public.congregations from authenticated;
+revoke truncate, trigger, references on public.congregations from authenticated;
 
 create policy congregations_insert on public.congregations for insert to authenticated
 with check (public.is_platform_admin());

@@ -50,7 +50,7 @@ Le script `scripts/prepare-static.mjs` génère le site statique et injecte les 
 - `member_functions` contient les fonctions **Ancien** et **Assistant ministériel**, avec **une seule fonction par membre**. Le formulaire de fiche membre ne les définit plus ; les anciennes valeurs sont conservées lors d’une édition.
 - `member_assembly_roles` contient les rôles d’assemblée. Un membre peut avoir **plusieurs rôles d’assemblée**, mais chaque rôle principal doit avoir un adjoint différent, appartenant à la même congrégation ; un rôle adjoint ne demande pas d’adjoint supplémentaire.
 - `ministry_assignments` contient **Missionnaire**, **Pionnier spécial**, **Pionnier permanent**, **Pionnier auxiliaire** et **Proclamateur non baptisé**, avec **une seule attribution de prédication par membre**.
-- Seuls le coordinateur COBE et l’administrateur local de la congrégation gèrent ces attributions. L’administrateur technique ne les gère pas depuis une congrégation, mais peut créer, modifier ou suspendre les assemblées enregistrées dans `congregations` ; la suppression d’une assemblée reste interdite via l’API.
+- Seuls le coordinateur COBE et l’administrateur local de la congrégation gèrent ces attributions. L’administrateur technique ne les gère pas depuis une congrégation, mais peut créer, modifier ou suspendre les assemblées enregistrées dans `congregations` ; la suppression, le `TRUNCATE` et les opérations de schéma restent interdits via l’API.
 - Les triggers et la contrainte `profiles_technical_admin_no_congregation` empêchent toute congrégation, tout groupe ou toute fiche membre d’être associé à un administrateur technique.
 
 ## Proclamateurs, publications et territoires
