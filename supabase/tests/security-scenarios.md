@@ -18,10 +18,10 @@ Exécuter ces scénarios sur un projet Supabase de test avec deux congrégations
 - Un surveillant du territoire lit les membres pour attribuer les territoires et gère les territoires, mais ne modifie pas les fiches membres ou les rapports des autres.
 - Le secrétaire lit tous les membres et rapports, gère les rapports et ne modifie pas les tâches des autres.
 - Les anciens lisent les données élargies et gèrent les tâches.
-- Le coordinateur COBE lit les membres et tâches nécessaires à ses réunions et attribue les rôles non privilégiés de sa congrégation.
+- Le coordinateur COBE gère les fonctions, les rôles avec adjoints et les attributions de prédication de sa congrégation, sans accès à une autre congrégation.
 - Le coordinateur COBE ne lit pas les données d’une autre congrégation et ne modifie pas un compte privilégié.
 - L’administrateur local gère les profils et les données principales de sa congrégation.
-- L’administrateur technique gère les utilisateurs et rôles sans lire les tables métier.
+- L’administrateur technique gère les utilisateurs et attribue uniquement les coordinateurs COBE, sans congrégation, groupe ou fiche membre d’assemblée.
 
 ## Intégrité
 
@@ -36,11 +36,16 @@ Exécuter ces scénarios sur un projet Supabase de test avec deux congrégations
 - Un proclamateur lit les publications de sa congrégation mais ne peut pas les créer, les modifier ou les supprimer.
 - Un proclamateur peut créer sa propre demande de publication ou son propre avis ; il lit les avis de la congrégation, mais pas les demandes de publication des autres.
 - Un proclamateur ne lit que son territoire assigné ; un responsable de service peut attribuer un territoire à un membre de sa congrégation.
+- Un administrateur technique ne peut pas avoir `congregation_id` ou `group_id` non nul, ni être lié à une fiche `members`.
+- Un administrateur technique ne peut pas attribuer un autre rôle d’accès que `COBE_COORDINATOR` via `profiles.role_id`.
+- Un coordinateur COBE ne peut pas attribuer `COBE_COORDINATOR`, `LOCAL_ADMIN` ou `TECHNICAL_ADMIN`, mais peut gérer les attributions de sa propre congrégation.
+- Les nouvelles fonctions, rôles d’assemblée et attributions de prédication ne peuvent pas être placés dans `profiles.role_id` ; ils utilisent leurs tables dédiées.
+- Une attribution de rôle d’assemblée principal sans adjoint, avec un adjoint d’une autre congrégation ou avec le même membre comme adjoint est refusée.
 - Deux activités pour le même membre, la même année et le même mois sont refusées par la contrainte d’unicité.
 
 ## Audit et MFA
 
-- toute création, modification ou suppression d’un membre, rapport, tâche, programme, activité mensuelle, publication, demande/avis ou territoire produit une entrée `audit_logs` ;
+- toute création, modification ou suppression d’un membre, rapport, tâche, programme, activité mensuelle, publication, demande/avis, territoire, fonction, rôle d’assemblée ou attribution de prédication produit une entrée `audit_logs` ;
 - `UPDATE` et `DELETE` sur `audit_logs` sont refusés pour les rôles API ;
 - la migration de désactivation de la 2FA conserve `requires_mfa()` à `false` : les rôles nommés ne sont pas bloqués avec `aal1` ;
 - les facteurs 2FA déjà enregistrés ne sont pas supprimés et restent disponibles si l’obligation est réactivée ensuite.

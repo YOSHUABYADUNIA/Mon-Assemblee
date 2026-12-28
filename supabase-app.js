@@ -2,7 +2,7 @@
   'use strict';
 
   const config = window.SUPABASE_CONFIG || {};
-  const MAIN_KEYS = ['members', 'monthlyReports', 'elderTasks', 'weeks', 'ministryActivities', 'assemblyPublications', 'assemblyRequests', 'territories'];
+  const MAIN_KEYS = ['members', 'monthlyReports', 'elderTasks', 'weeks', 'ministryActivities', 'assemblyPublications', 'assemblyRequests', 'territories', 'memberFunctions', 'memberAssemblyRoles', 'ministryAssignments'];
   const TABLE_BY_KEY = {
     members: 'members',
     monthlyReports: 'service_reports',
@@ -11,7 +11,10 @@
     ministryActivities: 'ministry_activities',
     assemblyPublications: 'assembly_publications',
     assemblyRequests: 'assembly_requests',
-    territories: 'territories'
+    territories: 'territories',
+    memberFunctions: 'member_functions',
+    memberAssemblyRoles: 'member_assembly_roles',
+    ministryAssignments: 'ministry_assignments'
   };
   const LOCAL_MODULES_KEY = 'jw_assemblee_modules_v2';
   let client = null;
@@ -239,14 +242,15 @@
         return;
       }
       profile = profileData;
-      if (profile.status !== 'active' || !profile.congregation_id) {
-        showPending();
-        return;
-      }
       congregationId = profile.congregation_id;
       const { data: adminOk, error: adminError } = await client.rpc('is_platform_admin');
       if (adminError) throw adminError;
       platformAdmin = Boolean(adminOk);
+      const technicalAccess = profile.role_id === 'TECHNICAL_ADMIN' || platformAdmin;
+      if (profile.status !== 'active' || (!congregationId && !technicalAccess)) {
+        showPending();
+        return;
+      }
       const { data: mfaOk, error: mfaError } = await client.rpc('mfa_satisfied');
       if (mfaError) throw mfaError;
       if (!mfaOk) {
@@ -296,6 +300,10 @@
       if (row.assigned_date !== undefined) result.assignedDate = row.assigned_date;
       if (row.due_date !== undefined) result.dueDate = row.due_date;
       if (row.created_at !== undefined) result.createdAt = row.created_at;
+      if (row.role_id !== undefined) result.roleId = row.role_id;
+      if (row.assigned_by !== undefined) result.assignedBy = row.assigned_by;
+      if (row.adjoint_member_id !== undefined) result.adjointMemberId = row.adjoint_member_id;
+      if (row.adjoint_member_name !== undefined) result.adjointMemberName = row.adjoint_member_name;
       return result;
     });
   }
@@ -312,9 +320,25 @@
     return result;
   }
 
+  function loadWithoutCongregation() {
+    const next = hooks.normalizeState({});
+    next.congregationName = 'Administration technique';
+    synced = makeSynced(next);
+    hooks.setState(next);
+    if (hooks.onStateLoaded) hooks.onStateLoaded();
+    showApp();
+    updateRoleUI();
+    hooks.render();
+    setMessage('', false);
+  }
+
   async function loadData() {
     setMessage('Chargement de vos données…', false);
-    const [membersResponse, reportsResponse, tasksResponse, weeksResponse, activitiesResponse, publicationsResponse, requestsResponse, territoriesResponse, congregationResponse] = await Promise.all([
+    if (!congregationId) {
+      loadWithoutCongregation();
+      return;
+    }
+    const [membersResponse, reportsResponse, tasksResponse, weeksResponse, activitiesResponse, publicationsResponse, requestsResponse, territoriesResponse, functionsResponse, assemblyRolesResponse, ministryAssignmentsResponse, congregationResponse] = await Promise.all([
       client.from('members').select('id, user_id, group_id, group_name, role, payload'),
       client.from('service_reports').select('id, member_id, owner_user_id, group_id, is_locked, payload'),
       client.from('tasks').select('id, assignee_user_id, assignee_member_id, group_id, payload'),
@@ -323,6 +347,9 @@
       client.from('assembly_publications').select('id, author_user_id, author_name, author_role, title, content, published_at, payload'),
       client.from('assembly_requests').select('id, member_id, member_name, author_user_id, author_name, request_type, title, content, status, response, created_at, payload'),
       client.from('territories').select('id, member_id, member_name, code, name, area, assigned_date, due_date, progress, status, notes, payload'),
+      client.from('member_functions').select('id, member_id, member_name, role_id, assigned_by, created_at'),
+      client.from('member_assembly_roles').select('id, member_id, member_name, role_id, adjoint_member_id, adjoint_member_name, assigned_by, created_at'),
+      client.from('ministry_assignments').select('id, member_id, member_name, role_id, assigned_by, created_at'),
       client.from('congregations').select('name').eq('id', congregationId).maybeSingle()
     ]);
     if (congregationResponse.error) throw congregationResponse.error;
@@ -348,6 +375,9 @@
     next.assemblyPublications = rows(publicationsResponse);
     next.assemblyRequests = rows(requestsResponse);
     next.territories = rows(territoriesResponse);
+    next.memberFunctions = rows(functionsResponse);
+    next.memberAssemblyRoles = rows(assemblyRolesResponse);
+    next.ministryAssignments = rows(ministryAssignmentsResponse);
     synced = makeSynced(next);
     hooks.setState(next);
     if (hooks.onStateLoaded) hooks.onStateLoaded();
@@ -396,6 +426,10 @@
 
   function canPublishAssemblyContent() {
     return Boolean(profile && ['COBE_COORDINATOR', 'SECRETARY', 'VCM_COORDINATOR', 'SERVICE_OVERSEER', 'COBE', 'LOCAL_ADMIN'].includes(profile.role_id));
+  }
+
+  function canManageAssignments() {
+    return Boolean(profile && congregationId && (profile.role_id === 'COBE_COORDINATOR' || profile.role_id === 'LOCAL_ADMIN'));
   }
 
   function canManageRoles() {
@@ -548,6 +582,33 @@
         payload: item
       };
     }
+    if (key === 'memberFunctions' || key === 'ministryAssignments') {
+      const member = findMember(state, item.memberId);
+      return {
+        id: item.id,
+        congregation_id: congregationId,
+        member_id: item.memberId || (member && member.id) || null,
+        member_name: item.memberName || item.member_name || (member && member.name) || '',
+        role_id: item.roleId || item.role_id || null,
+        assigned_by: item.assignedBy || item.assigned_by || (profile && profile.id) || null,
+        created_at: item.createdAt || item.created_at || new Date().toISOString()
+      };
+    }
+    if (key === 'memberAssemblyRoles') {
+      const member = findMember(state, item.memberId);
+      const adjoint = findMember(state, item.adjointMemberId);
+      return {
+        id: item.id,
+        congregation_id: congregationId,
+        member_id: item.memberId || (member && member.id) || null,
+        member_name: item.memberName || item.member_name || (member && member.name) || '',
+        role_id: item.roleId || item.role_id || null,
+        adjoint_member_id: item.adjointMemberId || item.adjoint_member_id || null,
+        adjoint_member_name: item.adjointMemberName || item.adjoint_member_name || (adjoint && adjoint.name) || null,
+        assigned_by: item.assignedBy || item.assigned_by || (profile && profile.id) || null,
+        created_at: item.createdAt || item.created_at || new Date().toISOString()
+      };
+    }
     const member = findMember(state, item.assigneeId || item.memberId);
     return {
       id: item.id,
@@ -660,7 +721,7 @@
   }
 
   async function listRoles() {
-    const { data, error } = await client.from('roles').select('id, label_fr, is_appointed').order('label_fr');
+    const { data, error } = await client.from('roles').select('id, label_fr, is_appointed, category, parent_role_id, is_adjoint').order('label_fr');
     if (error) throw error;
     return data || [];
   }
@@ -687,6 +748,11 @@
 
   async function assignRole(profileId, roleId) {
     if (!canManageRoles()) throw new Error('Vous n’êtes pas autorisé à attribuer des rôles.');
+    const accessRoles = ['PROCLAIMER', 'GROUP_OVERSEER', 'SERVICE_OVERSEER', 'SECRETARY', 'COBE', 'COBE_COORDINATOR', 'LOCAL_ADMIN', 'VCM_COORDINATOR', 'TECHNICAL_ADMIN'];
+    if (!accessRoles.includes(roleId)) throw new Error('Ce rôle doit être attribué depuis le gestionnaire des fonctions et attributions.');
+    const technical = canAssignElevatedRoles();
+    if (technical && roleId !== 'COBE_COORDINATOR') throw new Error('L’administrateur technique ne peut attribuer que le rôle de coordinateur COBE.');
+    if (!technical && ['COBE_COORDINATOR', 'LOCAL_ADMIN', 'TECHNICAL_ADMIN'].includes(roleId)) throw new Error('Ce rôle est réservé à l’administrateur technique.');
     if (profileId === profile.id && !platformAdmin) throw new Error('Vous ne pouvez pas modifier votre propre rôle.');
     const { data, error } = await client.from('profiles').update({ role_id: roleId }).eq('id', profileId).select('*').maybeSingle();
     if (error) throw error;
@@ -735,6 +801,7 @@
     canAssignElevatedRoles,
     canManageMembers,
     canPublishAssemblyContent,
+    canManageAssignments,
     applyRoleVisibility,
     listRoles,
     listProfiles,
