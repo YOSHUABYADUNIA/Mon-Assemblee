@@ -1,0 +1,23 @@
+{
+  "appId": "bi.monassemblee.app",
+  "appName": "Mon Assemblée",
+  "webDir": "www",
+  "backgroundColor": "#14263D",
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 1800,
+      "launchAutoHide": true,
+      "backgroundColor": "#14263D",
+      "showSpinner": false,
+      "androidScaleType": "CENTER_CROP"
+    },
+    "StatusBar": {
+      "backgroundColor": "#14263D",
+      "style": "LIGHT",
+      "overlaysWebView": false
+    }
+  }
+}
