@@ -1,4 +1,4 @@
-name: Validate Mon Assemblee PWA
+name: Validate Mon Assemblee web and mobile shell
 
 on:
   pull_request:
@@ -14,7 +14,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
+      - name: Install project dependencies
+        run: npm install --no-audit --no-fund
       - name: Validate JavaScript syntax
         run: |
           node --check sw.js
@@ -34,10 +36,15 @@ jobs:
           if (manifest.name !== 'Mon Assemblée — Coordination locale') {
             throw new Error('Unexpected PWA name in manifest');
           }
-          for (const file of ['index.html', 'sw.js', 'icon.svg', 'icon-maskable.svg', 'supabase-app.js', 'supabase-config.js', 'vendor/supabase.js']) {
+          for (const file of ['index.html', 'sw.js', 'icon.svg', 'icon-maskable.svg', 'supabase-app.js', 'supabase-config.js', 'native-bridge.js', 'vendor/supabase.js']) {
             if (!existsSync(dir + '/' + file)) throw new Error('Missing generated asset: ' + file);
           }
+          const capacitor = JSON.parse(readFileSync('capacitor.config.json', 'utf8'));
+          if (capacitor.webDir !== 'www' || capacitor.appId !== 'bi.monassemblee.app') {
+            throw new Error('Unexpected Capacitor Android configuration');
+          }
           const html = readFileSync(dir + '/index.html', 'utf8');
+          if (!html.includes('native-bridge.js')) throw new Error('Native bridge is not referenced by the application');
           if (!html.includes('<title>Mon Assemblée — Coordination locale</title>')) {
             throw new Error('Application title is missing or inconsistent');
           }

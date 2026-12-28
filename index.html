@@ -1651,6 +1651,7 @@
   <script src="vendor/supabase.js"></script>
   <script src="supabase-config.js"></script>
   <script src="supabase-app.js"></script>
+  <script src="native-bridge.js"></script>
   <script>
     (function () {
       'use strict';
@@ -5131,25 +5132,53 @@
       /* =========================================================
          PWA — service worker (hors ligne) + bouton Installer
          ========================================================= */
-      if ('serviceWorker' in navigator) {
+      const isNativeMobileApp = Boolean(window.__MON_ASSEMBLEE_NATIVE__);
+      const isInstalledApp = () => Boolean(
+        isNativeMobileApp ||
+        (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+        navigator.standalone === true
+      );
+
+      // Le service worker reste réservé à la version web/PWA : l'APK embarque déjà ses ressources.
+      if (!isNativeMobileApp && 'serviceWorker' in navigator) {
         window.addEventListener('load', () => {
-          navigator.serviceWorker.register('sw.js').catch(() => { /* hors réseau : ignoré */ });
+          navigator.serviceWorker.register('sw.js').catch(() => { /* installation web facultative */ });
         });
       }
+
       let deferredInstallPrompt = null;
       const btnInstall = document.getElementById('btnInstallPwa');
-      window.addEventListener('beforeinstallprompt', (e) => {
-        e.preventDefault();
-        deferredInstallPrompt = e;
-        btnInstall.classList.remove('hidden');
-      });
-      btnInstall.addEventListener('click', async () => {
-        if (!deferredInstallPrompt) return;
-        deferredInstallPrompt.prompt();
-        await deferredInstallPrompt.userChoice;
-        deferredInstallPrompt = null;
-        btnInstall.classList.add('hidden');
-      });
+      if (btnInstall) {
+        if (isInstalledApp()) {
+          btnInstall.classList.add('hidden');
+        } else if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+          btnInstall.classList.remove('hidden');
+        }
+        window.addEventListener('beforeinstallprompt', (event) => {
+          if (isInstalledApp()) return;
+          event.preventDefault();
+          deferredInstallPrompt = event;
+          btnInstall.classList.remove('hidden');
+        });
+        btnInstall.addEventListener('click', async () => {
+          if (isInstalledApp()) return;
+          if (deferredInstallPrompt) {
+            const installEvent = deferredInstallPrompt;
+            deferredInstallPrompt = null;
+            installEvent.prompt();
+            const choice = await installEvent.userChoice;
+            if (choice && choice.outcome === 'accepted') btnInstall.classList.add('hidden');
+            return;
+          }
+          const isAppleMobile = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+          toast(
+            isAppleMobile
+              ? 'Sur iPhone/iPad : ouvrez Partager dans Safari, puis choisissez « Sur l’écran d’accueil ».'
+              : 'Sur Android : ouvrez le menu ⋮ de Chrome, puis choisissez « Installer l’application » ou « Ajouter à l’écran d’accueil ».',
+            'info'
+          );
+        });
+      }
       const networkStatus = document.getElementById('networkStatus');
       function updateNetworkStatus() {
         if (!networkStatus) return;
@@ -5165,7 +5194,7 @@
       updateNetworkStatus();
 
       window.addEventListener('appinstalled', () => {
-        btnInstall.classList.add('hidden');
+        if (btnInstall) btnInstall.classList.add('hidden');
         toast('Application installée sur l\'appareil.', 'success');
       });
       document.getElementById('btnLockApp').addEventListener('click', () => Security.lockNow());
