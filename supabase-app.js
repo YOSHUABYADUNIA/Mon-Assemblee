@@ -115,9 +115,6 @@
           <label class="supabase-auth-field">E-mail<input class="supabase-auth-field" type="email" id="supabaseSignupEmail" autocomplete="email" /></label>
           <label class="supabase-auth-field">Mot de passe<input class="supabase-auth-field" type="password" id="supabaseSignupPassword" autocomplete="new-password" minlength="8" /></label>
           <label class="supabase-auth-field">Nom de l’assemblée<input class="supabase-auth-field" type="text" id="supabaseSignupCongregationName" autocomplete="organization" /></label>
-          <label class="supabase-auth-field">Code de l’assemblée<input class="supabase-auth-field" type="text" id="supabaseSignupCongregationCode" autocomplete="off" placeholder="Code fourni par votre administrateur" /></label>
-          <label class="supabase-auth-field">Code initial de configuration (première assemblée uniquement)<input class="supabase-auth-field" type="password" id="supabaseSignupSetupCode" autocomplete="off" /></label>
-          <p class="supabase-auth-hint">Pour rejoindre une assemblée existante, saisissez son code. Le code initial est réservé à la création de la toute première assemblée et doit être fourni par l’administrateur de la plateforme.</p>
           <div class="supabase-auth-actions"><button class="btn btn-primary" id="supabaseSignupBtn">Créer mon compte</button></div>
         </div>
         <div id="supabaseMfaPanel" style="display:none">
@@ -238,8 +235,6 @@
     const email = byId('supabaseSignupEmail').value.trim();
     const password = byId('supabaseSignupPassword').value;
     const congregationName = byId('supabaseSignupCongregationName').value.trim();
-    const congregationCode = byId('supabaseSignupCongregationCode').value.trim().toUpperCase();
-    const setupCode = byId('supabaseSignupSetupCode').value.trim();
     if (!fullName) {
       setMessage('Saisissez votre nom complet.', true);
       byId('supabaseSignupName').focus();
@@ -255,16 +250,6 @@
       byId('supabaseSignupPassword').focus();
       return;
     }
-    if (!congregationCode && !setupCode) {
-      setMessage('Saisissez le code de votre assemblée. Pour la première assemblée, utilisez le code initial fourni par l’administrateur.', true);
-      byId('supabaseSignupCongregationCode').focus();
-      return;
-    }
-    if (setupCode && !congregationName) {
-      setMessage('Le nom de l’assemblée est obligatoire pour la première configuration.', true);
-      byId('supabaseSignupCongregationName').focus();
-      return;
-    }
     setAuthButtonBusy('supabaseSignupBtn', true, 'Création du compte…');
     setMessage('Création du compte…', false);
     try {
@@ -275,9 +260,7 @@
           emailRedirectTo: window.location.origin,
           data: {
             full_name: fullName,
-            congregation_name: congregationName,
-            congregation_code: congregationCode,
-            setup_code: setupCode
+            congregation_name: congregationName
           }
         }
       });
