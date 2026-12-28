@@ -207,3 +207,17 @@ Branche : `modernisation/historique-attributions-vcm`.
 - Vérifier plusieurs semaines, plusieurs catégories et les semaines sans parties.
 - Vérifier le rendu sur Android et ordinateur.
 - Exécuter les validations automatiques avant fusion.
+
+## 9. Tranche fonctionnelle — suivi VCM et calendrier des discours publics
+
+- Ajout d’une synthèse VCM par membre : total des parties attribuées, parties confirmées, en attente, catégories et semaines récentes. La synthèse est calculée à l’affichage depuis les programmes hebdomadaires existants.
+- Remplacement du filtre mois/année du programme des discours publics par un calendrier mensuel réel, avec navigation mois précédent/suivant, grille du lundi au dimanche, repérage de la date du jour et ajout depuis une date.
+- Les programmes historiques sans date précise restent visibles dans une zone dédiée pour permettre leur complétion ; aucune entrée n’est supprimée.
+- Les champs date, année, mois et week-end du formulaire existant ainsi que la structure des enregistrements sont conservés. Aucune table, migration, clé localStorage ou règle de permission n’est modifiée.
+
+### Contrôles à effectuer
+
+- Vérifier les membres avec plusieurs attributions, les membres sans attribution, les statuts confirmés/en attente et les semaines sans parties.
+- Vérifier le calendrier sur des mois de 28, 29, 30 et 31 jours, les changements d’année, l’ajout depuis une date et la modification des programmes.
+- Vérifier les programmes historiques sans date, l’affichage Android et le thème sombre.
+- Les validations automatisées doivent réussir ; une vérification visuelle sur Android reste nécessaire avant fusion.
