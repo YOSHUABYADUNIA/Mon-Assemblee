@@ -3,16 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#102A43" />
-  <meta name="description" content="Application hors ligne de gestion de l'assemblée locale : membres, programme hebdomadaire, réunions, comptabilité, territoires et visites.">
+  <meta name="theme-color" content="#14263D" />
+  <meta name="description" content="Mon Assemblée : un espace numérique clair et sécurisé pour organiser les réunions, coordonner les responsabilités et suivre les activités de votre assemblée locale.">
   <link rel="manifest" href="manifest.json" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Assemblée Locale" />
+  <meta name="apple-mobile-web-app-title" content="Mon Assemblée" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <link rel="apple-touch-icon" href="icon.svg" />
-  <title>Gestion de l'Assemblée Locale</title>
+  <title>Mon Assemblée — Coordination locale</title>
   <style>
     :root {
       --primary: #102A43;
@@ -1314,6 +1314,70 @@
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
     }
+
+    /* Mon Assemblée — premium product layer */
+    :root {
+      --primary: #14263D;
+      --primary-light: #315B83;
+      --primary-soft: #E8EFF6;
+      --primary-soft-hover: #DCE7F1;
+      --accent: #B68A55;
+      --bg: #F5F6F8;
+      --surface: #FFFFFF;
+      --surface-alt: #F8F9FB;
+      --border: #E1E6EC;
+      --border-strong: #CBD4DE;
+      --text: #18283B;
+      --text-muted: #687789;
+      --sidebar-bg: #101E31;
+      --radius: 17px;
+      --radius-sm: 13px;
+      --radius-xs: 10px;
+    }
+    [data-theme="dark"] {
+      --primary: #A9C4E0;
+      --primary-light: #C1D5E8;
+      --primary-soft: #1C3047;
+      --primary-soft-hover: #29415C;
+      --accent: #D3AD7B;
+      --bg: #0C1421;
+      --surface: #121F30;
+      --surface-alt: #17263A;
+      --border: #29394D;
+      --border-strong: #3A5069;
+      --text: #E9F0F7;
+      --text-muted: #A5B4C5;
+      --sidebar-bg: #091321;
+    }
+    .sidebar { background: linear-gradient(165deg, #172B43 0%, #0D1A2B 100%); }
+    .brand-icon, .mobile-logo {
+      background: linear-gradient(145deg, #D8B887, #A97B45);
+      color: #14263D;
+      box-shadow: 0 5px 14px rgba(8, 19, 33, .18);
+    }
+    .brand-title { letter-spacing: .015em; font-size: 15.5px; }
+    .brand-sub { letter-spacing: .035em; text-transform: uppercase; font-size: 9px; }
+    .topbar { background: var(--topbar-bg); backdrop-filter: blur(16px) saturate(150%); }
+    .hero-card {
+      background: radial-gradient(circle at 88% 8%, rgba(214,183,139,.28), transparent 34%),
+                  linear-gradient(130deg, #14263D 0%, #25496B 100%);
+      border: 1px solid rgba(255,255,255,.12);
+      border-radius: 21px;
+      box-shadow: 0 14px 34px rgba(16, 30, 49, .16);
+    }
+    .card, .stat-box, .role-card {
+      border-color: var(--border);
+      box-shadow: 0 5px 18px rgba(20, 38, 61, .045);
+    }
+    .card { border-radius: 17px; }
+    .btn-primary { background: #1D3855; }
+    .btn-primary:hover { background: #315B83; }
+    .side-btn.active { box-shadow: 0 5px 16px rgba(5, 18, 33, .13); }
+    :focus-visible { outline: 3px solid rgba(182, 138, 85, .7); outline-offset: 2px; }
+    @media (prefers-reduced-motion: no-preference) {
+      .card, .role-card, .stat-box { transition: box-shadow .2s ease, transform .2s ease, border-color .2s ease; }
+      .card:hover { box-shadow: 0 9px 26px rgba(20, 38, 61, .075); }
+    }
   </style>
 </head>
 <body>
@@ -1342,11 +1406,11 @@
     <aside class="sidebar">
       <div class="sidebar-brand">
         <div class="brand-icon">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="6" r="2.1" fill="currentColor" stroke="none"/><circle cx="5.2" cy="10" r="1.55" fill="currentColor" stroke="none"/><circle cx="18.8" cy="10" r="1.55" fill="currentColor" stroke="none"/><path d="M6.8 19c.4-3.2 2.1-5 5.2-5s4.8 1.8 5.2 5M1.8 19c.3-2.5 1.5-4 3.5-4 1 0 1.8.4 2.3 1.1M22.2 19c-.3-2.5-1.5-4-3.5-4-1 0-1.8.4-2.3 1.1"/></svg>
         </div>
         <div>
-          <div class="brand-title">Assemblée Locale</div>
-          <div class="brand-sub">Gestion hors ligne</div>
+          <div class="brand-title">Mon Assemblée</div>
+          <div class="brand-sub">Coordination locale</div>
         </div>
       </div>
 
@@ -1390,11 +1454,11 @@
       <header class="topbar">
         <div class="topbar-left">
           <div class="mobile-logo">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="6" r="2.1" fill="currentColor" stroke="none"/><circle cx="5.2" cy="10" r="1.55" fill="currentColor" stroke="none"/><circle cx="18.8" cy="10" r="1.55" fill="currentColor" stroke="none"/><path d="M6.8 19c.4-3.2 2.1-5 5.2-5s4.8 1.8 5.2 5M1.8 19c.3-2.5 1.5-4 3.5-4 1 0 1.8.4 2.3 1.1M22.2 19c-.3-2.5-1.5-4-3.5-4-1 0-1.8.4-2.3 1.1"/></svg>
           </div>
           <div class="page-title-wrap">
-            <h1 class="page-title" id="headerTitle">Assemblée Locale</h1>
-            <div class="page-subtitle" id="headerSubtitle">Gestion hors ligne • Sauvegarde locale</div>
+            <h1 class="page-title" id="headerTitle">Mon Assemblée</h1>
+            <div class="page-subtitle" id="headerSubtitle">Une assemblée organisée, une coordination sereine</div>
           </div>
         </div>
         <div class="topbar-actions">
@@ -1514,7 +1578,7 @@
       const THEME_KEY = 'assemblee-theme';
 
       const PAGE_META = {
-        home: { title: "Assemblée Locale", sub: "Vue d'ensemble • Hors ligne" },
+        home: { title: "Mon Assemblée", sub: "Une assemblée organisée, une coordination sereine" },
         vie: { title: "Réunion Vie Chrétienne", sub: "Programmation & attributions hebdomadaires" },
         coord: { title: "Coordinateur des Anciens", sub: "Réunions, sonorisation, accueil & tâches" },
         secretaire: { title: "Secrétaire & Comptabilité", sub: "Rapports, registres & suivi financier" },
@@ -1570,7 +1634,7 @@
 
       function getDefaultData() {
         return {
-          congregationName: "Mon Assemblée Locale",
+          congregationName: "Mon Assemblée",
           currency: "FBU",
           members: [],
           weeks: [],
@@ -1795,7 +1859,7 @@
 
       function updateGlobalHeader() {
         document.getElementById('memberCountTop').textContent = state.members.length;
-        document.getElementById('sidebarCongName').textContent = state.congregationName || 'Assemblée Locale';
+        document.getElementById('sidebarCongName').textContent = state.congregationName || 'Mon Assemblée';
       }
 
       function renderRoleMemberBanner(roleLabel) {

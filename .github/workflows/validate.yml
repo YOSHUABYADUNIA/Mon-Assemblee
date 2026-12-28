@@ -1,0 +1,45 @@
+name: Validate Mon Assemblee PWA
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate JavaScript syntax
+        run: |
+          node --check sw.js
+          node --check supabase-app.js
+      - name: Build static application with safe test configuration
+        env:
+          SUPABASE_URL: https://validation-placeholder.supabase.co
+          SUPABASE_PUBLISHABLE_KEY: validation-placeholder-key
+          OUTPUT_DIR: _validation
+        run: node scripts/prepare-static.mjs
+      - name: Validate generated PWA assets
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFileSync, existsSync } from 'node:fs';
+          const dir = '_validation';
+          const manifest = JSON.parse(readFileSync(dir + '/manifest.json', 'utf8'));
+          if (manifest.name !== 'Mon Assemblée — Coordination locale') {
+            throw new Error('Unexpected PWA name in manifest');
+          }
+          for (const file of ['index.html', 'sw.js', 'icon.svg', 'icon-maskable.svg', 'supabase-app.js', 'supabase-config.js', 'vendor/supabase.js']) {
+            if (!existsSync(dir + '/' + file)) throw new Error('Missing generated asset: ' + file);
+          }
+          const html = readFileSync(dir + '/index.html', 'utf8');
+          if (!html.includes('<title>Mon Assemblée — Coordination locale</title>')) {
+            throw new Error('Application title is missing or inconsistent');
+          }
+          console.log('PWA manifest, application shell and generated assets validated.');
+          NODE

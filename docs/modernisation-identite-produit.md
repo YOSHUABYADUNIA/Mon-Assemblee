@@ -1,0 +1,131 @@
+# Modernisation de Mon Assemblée — identité et feuille de route
+
+État de référence : branche main, audit du 28 décembre 2026.
+Objectif : rendre le produit reconnaissable, cohérent, fiable et utile au quotidien, sans sacrifier les fonctions déjà développées.
+
+## 1. Diagnostic du dépôt
+
+### Points solides à préserver
+
+- Application PWA installable, service worker et icônes dédiées.
+- Supabase Auth et architecture multi-assemblées.
+- Migrations définissant rôles, fonctions, attributions, intégrité et politiques RLS.
+- Espaces fonctionnels pour COBE, VCM, secrétariat, service, programmes, territoires, rapports et communication.
+- Déploiement statique prévu pour Vercel et GitHub Pages.
+
+### Limites constatées
+
+1. Identité générique : plusieurs libellés visibles utilisent « Gestion de l'Assemblée Locale » ou « Assemblée Locale », alors que le dépôt et l'authentification utilisent « Mon Assemblée ». Le nom, le vocabulaire, les icônes et les métadonnées ne sont pas unifiés.
+2. Interface monolithique : l'essentiel de l'interface est dans un grand fichier index.html d'environ 241 Ko. Cela ralentit les évolutions et augmente le risque de régression.
+3. Synchronisation partielle : docs/security-roles.md indique que onze ensembles de données sont synchronisés avec Supabase, tandis que d'autres modules restent dans localStorage.
+4. Configuration du déploiement : supabase-config.js contient des marqueurs de remplacement. scripts/prepare-static.mjs exige les variables Supabase au build ; une variable absente fait échouer celui-ci.
+5. Service worker : le cache porte actuellement le nom assemblee-locale-v1.5.0. Chaque livraison qui change l'app shell doit provoquer une nouvelle version du cache et un test de mise à jour.
+6. MFA désactivée : la migration 2026-12-26_disable_mfa.sql fait retourner false à requires_mfa(). Ce choix doit être réévalué pour les comptes privilégiés.
+7. Tests principalement documentaires : les scénarios RLS existent sous forme de document, mais aucune suite automatisée couvrant les rôles, l'isolation inter-assemblées, l'inscription et la synchronisation n'apparaît dans l'arborescence auditée.
+
+## 2. Identité originale proposée
+
+### Nom
+Mon Assemblée
+
+### Signature
+Une assemblée organisée, une coordination sereine.
+
+### Positionnement
+Un espace numérique de coordination locale qui aide chaque responsable à préparer, suivre et partager les activités dont il a la charge, tout en donnant à chaque membre un accès simple aux informations qui le concernent.
+
+### Piliers différenciants
+
+- Tableau de bord par responsabilité : les priorités d'un coordinateur, d'un secrétaire, d'un responsable VCM, d'un responsable de service et d'un proclamateur sont différentes.
+- Coordination hebdomadaire : relier programme, affectations, rappels et historique.
+- Gestion multi-assemblées cloisonnée : chaque assemblée ne voit que ses propres données.
+- Continuité mobile : PWA installable, consultation hors ligne des contenus disponibles et synchronisation explicite.
+- Communication encadrée : publications et demandes avec auteur, statut et droits clairement définis.
+
+### Direction visuelle
+
+- Bleu nuit profond pour la confiance, bleu clair pour l'action, fond ivoire/gris très clair pour le confort, vert doux pour les confirmations.
+- Logo original évoquant un lieu de réunion et des personnes réunies, sans reprendre un logo, emblème ou symbole officiel appartenant à un tiers.
+- Typographie sans-serif lisible, hiérarchie simple, titres courts et chiffres bien visibles.
+- Cartes sobres, navigation mobile limitée aux destinations essentielles, états vides utiles, boutons cohérents et contraste accessible.
+- Ton rédactionnel calme, respectueux, fonctionnel et non institutionnel.
+
+## 3. Feuille de route priorisée
+
+### Phase 0 — Sécuriser le socle (critique)
+
+- Sauvegarder Supabase et vérifier la possibilité de restauration.
+- Vérifier les variables d'environnement Vercel et GitHub Actions sans exposer leurs valeurs.
+- Vérifier que seules les clés publishable/anon sont accessibles côté navigateur.
+- Exécuter les scénarios RLS sur deux assemblées de test et les rôles représentatifs.
+- Documenter le statut MFA et décider si elle est requise pour les rôles privilégiés.
+
+Critère de sortie : inscription, connexion, accès multi-rôles, cloisonnement inter-assemblées et déploiement vérifiés sur un environnement de test.
+
+### Phase 1 — Identité de marque (haute)
+
+- Unifier « Mon Assemblée » dans le titre, le manifeste, les écrans, les messages, les icônes et les métadonnées.
+- Créer un logo original et ses déclinaisons PWA standard et maskable.
+- Définir couleurs, espacements, boutons, cartes, formulaires et états dans des variables CSS communes.
+- Revoir l'écran d'accueil et le tableau de bord pour rendre les actions prioritaires visibles.
+- Ajouter une page À propos présentant le périmètre et le caractère indépendant du produit.
+
+Critère de sortie : identité homogène sur mobile, ordinateur, écran d'installation et écran de connexion.
+
+### Phase 2 — Expérience utilisateur et accessibilité
+
+- Simplifier la navigation par rôle.
+- Améliorer validation des formulaires, messages d'erreur et confirmation des actions destructrices.
+- Ajouter recherche, filtres et vues adaptées aux grands registres.
+- Vérifier contraste, zones tactiles, navigation clavier et libellés accessibles.
+- Tester sur petits écrans Android et connexions lentes.
+
+### Phase 3 — Offline et synchronisation
+
+- Établir une matrice par module : local, distant, synchronisé, disponible hors ligne.
+- Ajouter une file d'attente avec états en attente, synchronisé et échec.
+- Détecter les conflits au lieu d'écraser silencieusement les données.
+- Afficher la dernière synchronisation et l'état réseau.
+- Versionner le cache du service worker à chaque livraison et prévoir une migration locale.
+
+### Phase 4 — Architecture et qualité
+
+- Extraire progressivement CSS, composants et logique métier de index.html vers des fichiers dédiés, sans changer tout le comportement d'un seul coup.
+- Ajouter des tests automatisés pour les fonctions critiques et les parcours d'authentification.
+- Ajouter build et vérifications statiques dans GitHub Actions.
+- Maintenir les migrations SQL versionnées, relues et testées avant déploiement.
+- Documenter installation, administration et récupération.
+
+### Phase 5 — Fonctions différenciantes
+
+- Tableau de bord hebdomadaire avec échéances et affectations à confirmer.
+- Historique des affectations pour répartir les responsabilités de façon équilibrée.
+- Export PDF/Excel des vues autorisées.
+- Notifications configurables, sans divulguer de données privées.
+- Internationalisation structurée : français d'abord, puis anglais et kiswahili si le besoin est confirmé.
+
+## 4. Règles de conduite
+
+- Travailler sur une branche dédiée et ouvrir une Pull Request vers main.
+- Ne jamais remplacer l'application par un prototype.
+- Ne jamais supprimer ou renommer une table, colonne, clé locale ou fonction sans plan de migration et compatibilité.
+- Ne jamais ajouter une clé Supabase secrète au code client.
+- Ne jamais lancer une migration de production sans sauvegarde et test préalable.
+- Pour chaque étape : documenter fichiers modifiés, tests, risques et retour arrière.
+
+## 5. Première tranche réalisée sur la branche de modernisation
+
+La première tranche de code a été appliquée sur la branche `modernisation/identite-produit`, sans modification des tables, migrations SQL, données Supabase ni logique métier.
+
+- Harmonisation du titre HTML, du nom de l'application, des libellés de marque et du titre de la page d'accueil.
+- Nouvelle couche visuelle premium : bleu nuit, accent champagne, surfaces plus douces, cartes et navigation affinées, focus clavier visible.
+- Création de deux icônes SVG originales, standard et maskable.
+- Mise à jour du manifeste PWA et de la couleur de thème.
+- Versionnement du cache service worker et limitation du nettoyage, de la lecture et de l'écriture du cache au périmètre de cette application, afin d'éviter d'interférer avec d'autres applications hébergées sur le même domaine.
+- Ajout d'un workflow GitHub Actions de validation du JavaScript, du build statique avec configuration Supabase fictive et des ressources PWA générées.
+
+### Validation restant à effectuer
+
+Le workflow doit s'exécuter sur la Pull Request. Il faut ensuite vérifier le rendu réel sur Vercel Preview et Android, notamment l'installation PWA, l'écran de connexion, le mode sombre et les parcours des différents rôles. Aucun test visuel sur appareil ni test de bout en bout connecté à Supabase n'est déclaré comme réalisé à ce stade.
+
+La refonte des modules, l'amélioration des parcours métier et la migration des données locales restent des étapes distinctes, à réaliser après validation de cette tranche.

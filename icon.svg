@@ -1,7 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title">
-  <title id="title">Assemblée Locale</title>
-  <rect width="512" height="512" rx="112" fill="#102A43"/>
-  <path d="M256 160c-38-28-88-36-128-24v208c40-12 90-4 128 24 38-28 88-36 128-24V136c-40-12-90-4-128 24Z" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linejoin="round"/>
-  <path d="M256 160v208" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round"/>
-  <path d="M164 184c24-4 48 0 68 12M164 232c24-4 48 0 68 12M280 196c20-12 44-16 68-12M280 244c20-12 44-16 68-12" fill="none" stroke="#BFDBFE" stroke-width="16" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">Mon Assemblée</title>
+  <desc id="desc">Emblème abstrait représentant des personnes réunies dans un espace commun.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#203B59"/>
+      <stop offset="1" stop-color="#0D1A2B"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#E7CCA5"/>
+      <stop offset="1" stop-color="#B68A55"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <path d="M105 327c22-84 78-133 151-133s129 49 151 133" fill="none" stroke="url(#gold)" stroke-width="25" stroke-linecap="round"/>
+  <circle cx="256" cy="139" r="42" fill="url(#gold)"/>
+  <circle cx="139" cy="222" r="30" fill="#F5F1E9"/>
+  <circle cx="373" cy="222" r="30" fill="#F5F1E9"/>
+  <path d="M77 370c8-51 32-79 70-79 28 0 49 16 61 45M435 370c-8-51-32-79-70-79-28 0-49 16-61 45" fill="none" stroke="#F5F1E9" stroke-width="20" stroke-linecap="round"/>
+  <path d="M174 383c8-62 34-94 82-94s74 32 82 94" fill="none" stroke="url(#gold)" stroke-width="23" stroke-linecap="round"/>
 </svg>
