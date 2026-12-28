@@ -4,6 +4,7 @@
 
 const CACHE_NAME = 'mon-assemblee-premium-v2.0.0';
 const LEGACY_CACHE_NAME = 'assemblee-locale-v1.5.0';
+const APP_SCOPE = new URL('./', self.location.href).pathname;
 const APP_SHELL = [
   './',
   './index.html',
@@ -40,7 +41,7 @@ self.addEventListener('fetch', (event) => {
   const request = event.request;
   const url = new URL(request.url);
 
-  if (request.method !== 'GET' || url.origin !== self.location.origin) return;
+  if (request.method !== 'GET' || url.origin !== self.location.origin || !url.pathname.startsWith(APP_SCOPE)) return;
 
   event.respondWith(
     fetch(request).then((response) => {
@@ -52,11 +53,13 @@ self.addEventListener('fetch', (event) => {
       }
       return response;
     }).catch(() =>
-      caches.match(request, { ignoreSearch: true }).then((cached) => {
-        if (cached) return cached;
-        if (request.mode === 'navigate') return caches.match('./index.html');
-        return Response.error();
-      })
+      caches.open(CACHE_NAME).then((cache) =>
+        cache.match(request, { ignoreSearch: true }).then((cached) => {
+          if (cached) return cached;
+          if (request.mode === 'navigate') return cache.match('./index.html');
+          return Response.error();
+        })
+      )
     )
   );
 });
