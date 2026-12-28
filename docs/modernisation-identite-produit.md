@@ -113,6 +113,19 @@ Critère de sortie : identité homogène sur mobile, ordinateur, écran d'instal
 - Ne jamais lancer une migration de production sans sauvegarde et test préalable.
 - Pour chaque étape : documenter fichiers modifiés, tests, risques et retour arrière.
 
-## 5. Première tranche recommandée
+## 5. Première tranche réalisée sur la branche de modernisation
 
-Limiter la première tranche de code à l'identité de marque et aux métadonnées PWA : nom unifié, signature, palette et icônes originales. Puis tester le build Vercel et l'installation/mise à jour sur Android. La refonte des modules et la migration des données locales viendront ensuite, chacune dans sa propre branche.
+La première tranche de code a été appliquée sur la branche `modernisation/identite-produit`, sans modification des tables, migrations SQL, données Supabase ni logique métier.
+
+- Harmonisation du titre HTML, du nom de l'application, des libellés de marque et du titre de la page d'accueil.
+- Nouvelle couche visuelle premium : bleu nuit, accent champagne, surfaces plus douces, cartes et navigation affinées, focus clavier visible.
+- Création de deux icônes SVG originales, standard et maskable.
+- Mise à jour du manifeste PWA et de la couleur de thème.
+- Versionnement du cache service worker et limitation du nettoyage aux caches de cette application, afin d'éviter la suppression des caches d'autres applications hébergées sur le même domaine.
+- Ajout d'un workflow GitHub Actions de validation du JavaScript, du build statique avec configuration Supabase fictive et des ressources PWA générées.
+
+### Validation restant à effectuer
+
+Le workflow doit s'exécuter sur la Pull Request. Il faut ensuite vérifier le rendu réel sur Vercel Preview et Android, notamment l'installation PWA, l'écran de connexion, le mode sombre et les parcours des différents rôles. Aucun test visuel sur appareil ni test de bout en bout connecté à Supabase n'est déclaré comme réalisé à ce stade.
+
+La refonte des modules, l'amélioration des parcours métier et la migration des données locales restent des étapes distinctes, à réaliser après validation de cette tranche.
