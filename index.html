@@ -1084,6 +1084,34 @@
       color: var(--text-muted);
     }
 
+    /* Functional spaces: clearer hierarchy and touch-friendly navigation */
+    .role-card {
+      min-height: 116px;
+      align-items: center;
+      position: relative;
+    }
+
+    .role-card:focus-visible,
+    .nav-btn:focus-visible,
+    .side-btn:focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 3px;
+    }
+
+    .role-card .role-info { padding-right: 4px; }
+    .role-card .role-name { line-height: 1.35; }
+    .role-card .role-desc { max-width: 62ch; }
+    .nav-btn[aria-current="page"] { font-weight: 700; }
+
+    @media (max-width: 380px) {
+      .content { padding: 10px; }
+      .hero-card { padding: 14px; }
+      .role-card { padding: 12px; gap: 10px; }
+      .role-icon { width: 40px; height: 40px; }
+      .role-meta { gap: 4px; }
+      .role-meta .badge { white-space: normal; }
+    }
+
     /* Responsive Desktop */
     @media (min-width: 640px) {
       .hero-stats { grid-template-columns: repeat(4, 1fr); }
@@ -1881,6 +1909,10 @@
 
         document.querySelectorAll('[data-page]').forEach(btn => {
           btn.classList.toggle('active', btn.dataset.page === page);
+          if (btn.dataset.page) {
+            if (btn.dataset.page === page) btn.setAttribute('aria-current', 'page');
+            else btn.removeAttribute('aria-current');
+          }
         });
 
         document.getElementById('headerTitle').textContent = PAGE_META[page].title;
@@ -2822,9 +2854,9 @@
             <div class="flex items-center justify-between" style="gap:8px;flex-wrap:wrap;">
               <div>
                 <h2 class="hero-title">${esc(state.congregationName)}</h2>
-                <p class="hero-sub">Gestion complète hors ligne • Toutes vos données restent sur cet appareil</p>
+                <p class="hero-sub">Vue d’ensemble de la coordination et des activités de l’assemblée</p>
               </div>
-              <span class="offline-pill"><span class="dot-green"></span> Hors ligne actif</span>
+              <span class="offline-pill"><span class="dot-green"></span> Espace de coordination</span>
             </div>
             <div class="hero-stats">
               <div class="hero-stat">
@@ -2847,8 +2879,8 @@
           </div>
 
           <div class="card-header" style="margin-bottom:10px;">
-            <h3 class="card-title">Espaces des responsables</h3>
-            <span class="text-sm text-muted">Touchez un rôle pour ouvrir sa page</span>
+            <h3 class="card-title">Espaces fonctionnels</h3>
+            <span class="text-sm text-muted">Ouvrez un espace pour accéder à ses outils et suivis.</span>
           </div>
 
           <div class="role-grid">
