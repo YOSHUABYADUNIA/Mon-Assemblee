@@ -113,8 +113,6 @@
           <label class="supabase-auth-field">E-mail<input class="supabase-auth-field" type="email" id="supabaseSignupEmail" autocomplete="email" /></label>
           <label class="supabase-auth-field">Mot de passe<input class="supabase-auth-field" type="password" id="supabaseSignupPassword" autocomplete="new-password" minlength="8" /></label>
           <label class="supabase-auth-field">Nom de l’assemblée<input class="supabase-auth-field" type="text" id="supabaseSignupCongregationName" /></label>
-          <label class="supabase-auth-field">Code de l’assemblée<input class="supabase-auth-field" type="text" id="supabaseSignupCongregationCode" /></label>
-          <label class="supabase-auth-field">Code de configuration initiale (premier compte uniquement)<input class="supabase-auth-field" type="password" id="supabaseSignupSetupCode" autocomplete="off" /></label>
           <div class="supabase-auth-actions"><button class="btn btn-primary" id="supabaseSignupBtn">Créer mon compte</button></div>
         </div>
         <div id="supabaseMfaPanel" style="display:none">
@@ -230,9 +228,7 @@
           emailRedirectTo: window.location.origin,
           data: {
             full_name: byId('supabaseSignupName').value.trim(),
-            congregation_name: byId('supabaseSignupCongregationName').value.trim(),
-            congregation_code: byId('supabaseSignupCongregationCode').value.trim(),
-            setup_code: byId('supabaseSignupSetupCode').value.trim()
+            congregation_name: byId('supabaseSignupCongregationName').value.trim()
           }
         }
       });
