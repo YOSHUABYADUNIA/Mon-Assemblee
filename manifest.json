@@ -1,16 +1,19 @@
 {
-  "name": "Gestion de l'Assemblée Locale",
-  "short_name": "Assemblée Locale",
-  "description": "Application hors ligne de gestion de l'assemblée locale : membres, programme hebdomadaire, réunions, comptabilité, territoires et visites.",
+  "name": "Mon Assemblée — Coordination locale",
+  "short_name": "Mon Assemblée",
+  "description": "Un espace numérique clair et sécurisé pour organiser les réunions, coordonner les responsabilités et suivre les activités de votre assemblée locale.",
   "lang": "fr",
   "dir": "ltr",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#F4F7FA",
-  "theme_color": "#102A43",
-  "categories": ["productivity", "business"],
+  "background_color": "#F5F6F8",
+  "theme_color": "#14263D",
+  "categories": [
+    "productivity",
+    "business"
+  ],
   "icons": [
     {
       "src": "icon.svg",
