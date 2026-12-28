@@ -827,6 +827,8 @@
     .talk-calendar-day-number { font-size:12px; font-weight:700; }
     .talk-calendar-event { display:block; width:100%; padding:5px; border-radius:6px; background:var(--primary-soft); color:var(--text); font-size:10px; line-height:1.3; text-align:left; overflow-wrap:anywhere; border:0; cursor:pointer; }
     .talk-calendar-event strong { display:block; }
+    .talk-calendar-entry { position:relative; }
+    .talk-calendar-delete { position:absolute; top:2px; right:2px; border:0; border-radius:5px; padding:1px 4px; background:var(--danger-bg); color:var(--danger); font-size:11px; cursor:pointer; }
     .talk-calendar-add { margin-top:auto; align-self:flex-start; border:0; background:transparent; color:var(--primary-light); font-size:10px; font-weight:700; padding:3px 0; cursor:pointer; }
     .talk-calendar-toolbar { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:10px 0 14px; }
     .talk-calendar-month { font-size:16px; font-weight:700; text-transform:capitalize; }
@@ -1864,13 +1866,13 @@
       function isOverdueDate(date, status) {
         if (!date || status === 'Terminé' || status === 'Reçu' || status === 'Vérifié') return false;
         const due = String(date).slice(0, 10);
-        return /^\\d{4}-\\d{2}-\\d{2}$/.test(due) && due < getLocalDateISO();
+        return /^\d{4}-\d{2}-\d{2}$/.test(due) && due < getLocalDateISO();
       }
 
       function deadlineIndicator(date, status) {
         if (!date || status === 'Terminé' || status === 'Reçu' || status === 'Vérifié') return '';
         const due = String(date).slice(0, 10);
-        if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(due)) return '';
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(due)) return '';
         if (due < getLocalDateISO()) return '<span class="badge badge-danger">En retard</span>';
         if (due === getLocalDateISO()) return '<span class="badge badge-warning">Échéance aujourd’hui</span>';
         return '';
@@ -3534,7 +3536,7 @@
         const todayKey = today.getFullYear() + '-' + String(today.getMonth()+1).padStart(2,'0') + '-' + String(today.getDate()).padStart(2,'0');
         const byDate = new Map(), undated = [];
         records.forEach(record => {
-          if (record.date && /^\\d{4}-\\d{2}-\\d{2}$/.test(record.date)) { if (!byDate.has(record.date)) byDate.set(record.date, []); byDate.get(record.date).push(record); }
+          if (record.date && /^\d{4}-\d{2}-\d{2}$/.test(record.date)) { if (!byDate.has(record.date)) byDate.set(record.date, []); byDate.get(record.date).push(record); }
           else undated.push(record);
         });
         const cells = [];
@@ -3542,12 +3544,12 @@
         for (let day=1; day<=daysInMonth; day++) {
           const dateKey = publicTalkYear + '-' + String(publicTalkMonth).padStart(2,'0') + '-' + String(day).padStart(2,'0');
           const dayRecords = byDate.get(dateKey) || [];
-          const events = dayRecords.map(record => `<button class="talk-calendar-event" data-public-talk-edit="${esc(record.id)}" type="button"><strong>${esc(record.talkNumber || 'Discours')}</strong>${esc(record.talkTitle || 'Programme à compléter')}<span>${esc(getMemberName(record.speakerId,'Orateur à attribuer'))}</span></button>`).join('');
+          const events = dayRecords.map(record => `<div class="talk-calendar-entry"><button class="talk-calendar-event" data-public-talk-edit="${esc(record.id)}" type="button"><strong>${esc(record.talkNumber || 'Discours')}</strong>${esc(record.talkTitle || 'Programme à compléter')}<span>${esc(getMemberName(record.speakerId,'Orateur à attribuer'))}</span></button><button class="talk-calendar-delete" type="button" data-del-public-talk="${esc(record.id)}" aria-label="Supprimer le programme">×</button></div>`).join('');
           cells.push(`<div class="talk-calendar-day ${dateKey === todayKey ? 'is-today' : ''}"><span class="talk-calendar-day-number">${day}</span>${events}<button class="talk-calendar-add" type="button" data-public-talk-date="${dateKey}">+ Ajouter</button></div>`);
         }
         const trailing = (7 - (cells.length % 7)) % 7;
         for (let i=0; i<trailing; i++) cells.push('<div class="talk-calendar-day is-outside" aria-hidden="true"></div>');
-        const undatedHtml = undated.length ? `<div class="talk-calendar-undated"><strong>Programmes sans date précise</strong><div class="item-list mt-2">${undated.map(record => `<div class="item-row"><div><strong>${esc(record.talkNumber)} — ${esc(record.talkTitle)}</strong><div class="item-sub">Week-end ${esc(record.weekend)} • Date à définir</div></div><button class="btn btn-secondary btn-sm" data-public-talk-edit="${esc(record.id)}">Compléter</button></div>`).join('')}</div></div>` : '';
+        const undatedHtml = undated.length ? `<div class="talk-calendar-undated"><strong>Programmes sans date précise</strong><div class="item-list mt-2">${undated.map(record => `<div class="item-row"><div><strong>${esc(record.talkNumber)} — ${esc(record.talkTitle)}</strong><div class="item-sub">Week-end ${esc(record.weekend)} • Date à définir</div></div><div class="flex gap-1"><button class="btn btn-secondary btn-sm" data-public-talk-edit="${esc(record.id)}">Compléter</button><button class="btn btn-danger btn-sm" data-del-public-talk="${esc(record.id)}">Supprimer</button></div></div>`).join('')}</div></div>` : '';
         return `
           <div class="card-header"><div><h3 class="card-title">Discours publics & calendrier du week-end</h3><p class="card-desc">Visualisez les programmes par date et sélectionnez un jour pour ajouter ou modifier un discours.</p></div><button class="btn btn-primary btn-sm" id="btnAddPublicTalk">+ Programme</button></div>
           <div class="talk-calendar-toolbar"><button class="btn btn-secondary btn-sm" id="publicTalkPrevMonth" aria-label="Mois précédent">‹</button><div class="talk-calendar-month">${MONTH_NAMES[publicTalkMonth-1]} ${publicTalkYear}</div><button class="btn btn-secondary btn-sm" id="publicTalkNextMonth" aria-label="Mois suivant">›</button></div>
