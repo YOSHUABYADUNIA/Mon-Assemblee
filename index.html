@@ -3560,7 +3560,8 @@
       function openPublicTalkModal(weekend, selectedDate) {
         const dateParts = selectedDate && /^\d{4}-\d{2}-\d{2}$/.test(selectedDate) ? selectedDate.split('-').map(Number) : null;
         if (dateParts) { publicTalkYear = dateParts[0]; publicTalkMonth = dateParts[1]; }
-        const initialWeekendFromDate = dateParts ? Math.min(5, Math.max(1, Math.ceil(dateParts[2] / 7))) : 1;
+        const firstDayOffset = dateParts ? (new Date(dateParts[0], dateParts[1] - 1, 1).getDay() + 6) % 7 : 0;
+        const initialWeekendFromDate = dateParts ? Math.min(5, Math.max(1, Math.ceil((dateParts[2] + firstDayOffset) / 7))) : 1;
         const existing = weekend ? state.publicTalkPrograms.find(record =>
           Number(record.year) === publicTalkYear &&
           Number(record.month) === publicTalkMonth &&
@@ -3644,7 +3645,8 @@
         if (next) next.addEventListener('click', () => { publicTalkMonth++; if (publicTalkMonth > 12) { publicTalkMonth=1; publicTalkYear++; } renderCoord(); });
         el.querySelectorAll('[data-public-talk-date]').forEach(button => button.addEventListener('click', () => {
           const date = button.dataset.publicTalkDate, day = Number(date.slice(8,10));
-          openPublicTalkModal(Math.min(5, Math.max(1, Math.ceil(day / 7))), date);
+          const firstOffset = (new Date(publicTalkYear, publicTalkMonth - 1, 1).getDay() + 6) % 7;
+          openPublicTalkModal(Math.min(5, Math.max(1, Math.ceil((day + firstOffset) / 7))), date);
         }));
         el.querySelectorAll('[data-public-talk-edit]').forEach(button => button.addEventListener('click', () => {
           const record = state.publicTalkPrograms.find(item => item.id === button.dataset.publicTalkEdit);
