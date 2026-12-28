@@ -46,9 +46,9 @@ self.addEventListener('fetch', (event) => {
     fetch(request).then((response) => {
       if (response && response.status === 200 && response.type === 'basic') {
         const copy = response.clone();
-        event.waitUntil(
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy))
-        );
+        caches.open(CACHE_NAME)
+          .then((cache) => cache.put(request, copy))
+          .catch(() => {});
       }
       return response;
     }).catch(() =>
