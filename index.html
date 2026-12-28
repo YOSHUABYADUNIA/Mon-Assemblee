@@ -1378,7 +1378,42 @@
       .card, .role-card, .stat-box { transition: box-shadow .2s ease, transform .2s ease, border-color .2s ease; }
       .card:hover { box-shadow: 0 9px 26px rgba(20, 38, 61, .075); }
     }
-  </style>
+  
+    /* Network state — informational only; it does not imply Supabase sync. */
+    .network-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 32px;
+      padding: 6px 9px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      color: var(--success);
+      background: var(--success-bg);
+      font-size: 11px;
+      font-weight: 650;
+      white-space: nowrap;
+    }
+    .network-status::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+      flex: 0 0 auto;
+    }
+    .network-status.is-offline {
+      color: var(--warning);
+      background: var(--warning-bg);
+      border-color: transparent;
+    }
+    @media (max-width: 420px) {
+      .network-status { padding: 6px 8px; font-size: 0; gap: 0; }
+      .network-status::before { width: 8px; height: 8px; }
+      .network-status.is-offline { font-size: 10px; gap: 6px; }
+    }
+
+</style>
 </head>
 <body>
 
@@ -1462,6 +1497,7 @@
           </div>
         </div>
         <div class="topbar-actions">
+          <span class="network-status" id="networkStatus" role="status" aria-live="polite" title="État de la connexion Internet">Réseau disponible</span>
           <button class="btn btn-soft btn-sm" id="btnOpenMembers" title="Voir ou gérer les membres">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
             <span id="memberCountTop">0</span>
@@ -5014,6 +5050,20 @@
         deferredInstallPrompt = null;
         btnInstall.classList.add('hidden');
       });
+      const networkStatus = document.getElementById('networkStatus');
+      function updateNetworkStatus() {
+        if (!networkStatus) return;
+        const online = navigator.onLine;
+        networkStatus.classList.toggle('is-offline', !online);
+        networkStatus.textContent = online ? 'Réseau disponible' : 'Hors ligne';
+        networkStatus.title = online
+          ? 'Connexion Internet disponible. La synchronisation Supabase est un état distinct.'
+          : 'Connexion Internet indisponible. Certaines opérations distantes peuvent être temporairement indisponibles.';
+      }
+      window.addEventListener('online', updateNetworkStatus);
+      window.addEventListener('offline', updateNetworkStatus);
+      updateNetworkStatus();
+
       window.addEventListener('appinstalled', () => {
         btnInstall.classList.add('hidden');
         toast('Application installée sur l\'appareil.', 'success');
