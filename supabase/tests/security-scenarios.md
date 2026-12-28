@@ -12,9 +12,10 @@ Exécuter ces scénarios sur un projet Supabase de test avec deux congrégations
 ## Isolation et rôles
 
 - Un utilisateur de congrégation A ne lit ni ne modifie aucune donnée de congrégation B.
-- Un proclamateur lit et modifie uniquement son membre, ses rapports et ses tâches.
+- Un proclamateur lit ses données personnelles, les publications et avis de l’assemblée et son territoire assigné, mais ne peut pas insérer de fiches membres ; les actions de gestion sont masquées dans l’interface.
+- La création automatique de la fiche membre liée à un nouveau compte reste assurée par le trigger, sans donner à ce compte le droit d’ajouter d’autres membres.
 - Un surveillant de groupe accède aux membres, rapports et tâches de son groupe, mais pas à un autre groupe.
-- Un surveillant du territoire gère les groupes mais ne lit pas les membres ou rapports des autres.
+- Un surveillant du territoire lit les membres pour attribuer les territoires et gère les territoires, mais ne modifie pas les fiches membres ou les rapports des autres.
 - Le secrétaire lit tous les membres et rapports, gère les rapports et ne modifie pas les tâches des autres.
 - Les anciens lisent les données élargies et gèrent les tâches.
 - Le coordinateur COBE lit les membres et tâches nécessaires à ses réunions et attribue les rôles non privilégiés de sa congrégation.
@@ -31,11 +32,15 @@ Exécuter ces scénarios sur un projet Supabase de test avec deux congrégations
 - Un coordinateur COBE ne peut pas modifier son propre rôle ni rétrograder un administrateur local, un coordinateur COBE ou un administrateur technique.
 - Un gestionnaire de rôle non technique ne peut pas modifier l’e-mail d’un profil via la table `profiles`.
 - Un membre lit le programme de sa congrégation mais ne peut pas le modifier ; il peut créer et modifier sa propre activité mensuelle.
+- Un proclamateur ne peut pas insérer une fiche membre via `members_insert`, y compris pour lui-même ; seul le trigger de synchronisation du profil peut créer sa fiche liée.
+- Un proclamateur lit les publications de sa congrégation mais ne peut pas les créer, les modifier ou les supprimer.
+- Un proclamateur peut créer sa propre demande de publication ou son propre avis ; il lit les avis de la congrégation, mais pas les demandes de publication des autres.
+- Un proclamateur ne lit que son territoire assigné ; un responsable de service peut attribuer un territoire à un membre de sa congrégation.
 - Deux activités pour le même membre, la même année et le même mois sont refusées par la contrainte d’unicité.
 
 ## Audit et MFA
 
-- toute création, modification ou suppression d’un membre, rapport, tâche, programme ou activité mensuelle produit une entrée `audit_logs` ;
+- toute création, modification ou suppression d’un membre, rapport, tâche, programme, activité mensuelle, publication, demande/avis ou territoire produit une entrée `audit_logs` ;
 - `UPDATE` et `DELETE` sur `audit_logs` sont refusés pour les rôles API ;
 - la migration de désactivation de la 2FA conserve `requires_mfa()` à `false` : les rôles nommés ne sont pas bloqués avec `aal1` ;
 - les facteurs 2FA déjà enregistrés ne sont pas supprimés et restent disponibles si l’obligation est réactivée ensuite.

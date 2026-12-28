@@ -2,22 +2,22 @@
 
 ## Périmètre
 
-La migration `supabase/migrations/2026-12-26_mon_assemblee_auth.sql` initialise le projet Supabase **Mon Assemblée** (`iuesvhqcjkngbdaxybkg`) avec Supabase Auth, les profils, les congrégations, les groupes, les membres, les rapports, les tâches, les rôles, l’audit et les policies RLS. La migration `2026-12-27_coordinator_ministry.sql` ajoute le rôle `COBE_COORDINATOR`, le programme des réunions et l’activité mensuelle de prédication.
+La migration `supabase/migrations/2026-12-26_mon_assemblee_auth.sql` initialise le projet Supabase **Mon Assemblée** (`iuesvhqcjkngbdaxybkg`) avec Supabase Auth, les profils, les congrégations, les groupes, les membres, les rapports, les tâches, les rôles, l’audit et les policies RLS. Les migrations `2026-12-27_coordinator_ministry.sql` et `2026-12-28_proclaimer_assembly.sql` ajoutent le rôle `COBE_COORDINATOR`, le programme des réunions, l’activité mensuelle, les publications d’assemblée, les demandes/avis et les territoires.
 
-Le PWA synchronise **membres**, **rapports mensuels**, **tâches**, **programmes de réunions** et **activités mensuelles**. Les autres modules utilisables progressivement restent dans `jw_assemblee_modules_v2` dans `localStorage` ; ils ne sont pas encore migrés.
+Le PWA synchronise **membres**, **rapports mensuels**, **tâches**, **programmes de réunions**, **activités mensuelles**, **publications d’assemblée**, **demandes/avis** et **territoires**. Les autres modules utilisables progressivement restent dans `jw_assemblee_modules_v2` dans `localStorage` ; ils ne sont pas encore migrés.
 
 ## Matrice des rôles
 
 | Rôle | Accès principal |
 | --- | --- |
-| Proclamateur | Son propre profil, membre, rapport et tâche. |
+| Proclamateur | Son propre profil et son activité, les publications et avis de l’assemblée, son territoire assigné ; ne peut pas ajouter de fiches membres et les actions de gestion sont masquées. |
 | Surveillant de groupe | Les membres, rapports et tâches de son groupe, plus son propre groupe. |
-| Surveillant du territoire | La gestion des groupes et ses propres données ; pas les membres ou rapports des autres. |
-| Secrétaire | Lecture des membres et rapports de l’assemblée, gestion des rapports, ses propres tâches et l’audit. |
-| Anciens (COBE) | Lecture élargie des membres, rapports et tâches, gestion des tâches et lecture de l’audit. |
-| Coordinateur du collège des anciens (`COBE_COORDINATOR`) | Programme des réunions, membres et tâches des anciens ; attribution des rôles non privilégiés de sa congrégation. |
+| Surveillant du territoire | Lecture des membres pour attribuer les territoires, gestion des territoires et publication d’assemblée ; pas la modification des fiches membres. |
+| Secrétaire | Lecture des membres et rapports de l’assemblée, gestion des rapports, publication d’assemblée et traitement des demandes. |
+| Anciens (COBE) | Lecture élargie des membres, rapports et tâches, gestion des tâches, publication d’assemblée et lecture de l’audit. |
+| Coordinateur du collège des anciens (`COBE_COORDINATOR`) | Programme des réunions, membres et tâches des anciens, publication d’assemblée et attribution des rôles non privilégiés de sa congrégation. |
 | Administrateur local | Gestion des données principales et des profils de sa congrégation. |
-| Coordinateur VCM | Ses propres données dans ce périmètre. |
+| Coordinateur VCM | Programme des réunions, ses propres données et publication d’assemblée. |
 | Administrateur technique | Gestion centralisée des utilisateurs et rôles, sans accès aux données métier des congrégations. |
 
 ## Premier compte et inscription
@@ -42,6 +42,14 @@ Créer les secrets GitHub suivants sur `YOSHUABYADUNIA/Mon-Assemblee` :
 - `SUPABASE_PUBLISHABLE_KEY` : clé publishable du projet, jamais la clé service-role.
 
 Le script `scripts/prepare-static.mjs` génère le site statique et injecte les variables au build. Pour Vercel, `vercel.json` exécute ce script et publie `public`. Configurez `SUPABASE_URL` et `SUPABASE_PUBLISHABLE_KEY`, ou `NEXT_PUBLIC_SUPABASE_URL` et `NEXT_PUBLIC_SUPABASE_ANON_KEY`, dans Vercel ou GitHub. Le workflow Pages utilise les mêmes variables. Les valeurs ne sont pas commitées ; le fichier `supabase-config.js` versionné ne contient que des placeholders.
+
+## Proclamateurs, publications et territoires
+
+- Un proclamateur ne peut pas insérer une fiche membre via l’API et les boutons d’ajout sont masqués. La création automatique de sa propre fiche par `sync_profile_member` reste assurée.
+- Les publications de `assembly_publications` sont lisibles par tous les membres actifs de la congrégation. Seuls les coordinateurs COBE/VCM, le secrétaire, le responsable de service, les anciens et l’administrateur local peuvent les créer ou les modifier.
+- Un membre peut envoyer une demande de publication ou un avis avec `assembly_requests`. Les demandes de publication sont visibles par leur auteur et les responsables ; les avis sont lisibles par la congrégation. Seuls les responsables peuvent traiter les demandes.
+- Un proclamateur lit uniquement les territoires dont sa fiche membre est assignée. Le responsable de service et l’administrateur local gèrent les territoires et peuvent lire les membres pour faire l’attribution.
+- Les rapports mensuels et les autres données privées ne sont pas rendus publics par ce mécanisme de publication.
 
 ## Mon espace et activité mensuelle
 
