@@ -190,3 +190,20 @@ Aucune donnée, date, règle de statut, table Supabase, migration ou clé de sto
 - Vérifier qu'un élément terminé ne porte plus de badge d'alerte.
 - Vérifier les données historiques contenant une date vide ou non standard.
 - Exécuter le workflow de validation avant fusion.
+
+## 8. Tranche fonctionnelle — historique des attributions VCM
+
+Branche : `modernisation/historique-attributions-vcm`.
+
+- Dans l'espace Vie chrétienne et ministère, chaque attribution affiche un repère lorsqu'un même membre a déjà reçu une partie de la même catégorie dans une autre semaine programmée.
+- Le repère indique le nombre d'autres semaines concernées.
+- L'information est indicative et non bloquante : le coordinateur conserve la décision finale.
+- Le calcul utilise les programmes hebdomadaires déjà présents en mémoire ; aucune nouvelle table, colonne, clé locale ou donnée historique n'est créée.
+- Les semaines sans attribution correspondante ne produisent pas de message supplémentaire, afin de garder l'interface lisible.
+
+### Contrôles à effectuer
+
+- Vérifier un membre attribué dans une autre semaine et un membre sans antécédent.
+- Vérifier plusieurs semaines, plusieurs catégories et les semaines sans parties.
+- Vérifier le rendu sur Android et ordinateur.
+- Exécuter les validations automatiques avant fusion.
