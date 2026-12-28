@@ -124,6 +124,16 @@ La première tranche de code a été appliquée sur la branche `modernisation/id
 - Versionnement du cache service worker et limitation du nettoyage, de la lecture et de l'écriture du cache au périmètre de cette application, afin d'éviter d'interférer avec d'autres applications hébergées sur le même domaine.
 - Ajout d'un workflow GitHub Actions de validation du JavaScript, du build statique avec configuration Supabase fictive et des ressources PWA générées.
 
+### Première amélioration UX — état du réseau
+
+Une indication accessible de l'état de la connexion Internet est désormais affichée dans l'en-tête :
+- « Réseau disponible » lorsque le navigateur signale une connexion ;
+- « Hors ligne » lorsque l'événement offline est détecté ;
+- mise à jour automatique au retour de la connexion ;
+- libellé accessible via `role="status"` et `aria-live="polite"`.
+
+Cette indication décrit uniquement l'état réseau du navigateur. Elle ne prétend pas que les données sont synchronisées avec Supabase : la synchronisation doit être vérifiée séparément.
+
 ### Validation restant à effectuer
 
 Le workflow doit s'exécuter sur la Pull Request. Il faut ensuite vérifier le rendu réel sur Vercel Preview et Android, notamment l'installation PWA, l'écran de connexion, le mode sombre et les parcours des différents rôles. Aucun test visuel sur appareil ni test de bout en bout connecté à Supabase n'est déclaré comme réalisé à ce stade.
