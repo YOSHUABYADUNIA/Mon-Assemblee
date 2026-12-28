@@ -1,8 +1,9 @@
-/* Service Worker — Gestion de l'Assemblée Locale
-   Stratégie : réseau d'abord, cache en secours.
-   Fonctionne hors ligne une fois la première visite effectuée. */
+/* Service Worker — Mon Assemblée
+   Réseau prioritaire, cache de secours pour l'app shell.
+   Le cache est limité à cette application et versionné à chaque release. */
 
 const CACHE_NAME = 'mon-assemblee-premium-v2.0.0';
+const LEGACY_CACHE_NAME = 'assemblee-locale-v1.5.0';
 const APP_SHELL = [
   './',
   './index.html',
@@ -25,27 +26,37 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key)))
+      Promise.all(
+        keys
+          .filter((key) => key === LEGACY_CACHE_NAME || key.startsWith('mon-assemblee-'))
+          .filter((key) => key !== CACHE_NAME)
+          .map((key) => caches.delete(key))
+      )
     ).then(() => self.clients.claim())
   );
 });
 
 self.addEventListener('fetch', (event) => {
-  const url = new URL(event.request.url);
-  if (event.request.method !== 'GET') return;
-  if (url.origin !== self.location.origin) return;
+  const request = event.request;
+  const url = new URL(request.url);
+
+  if (request.method !== 'GET' || url.origin !== self.location.origin) return;
 
   event.respondWith(
-    fetch(event.request).then((response) => {
+    fetch(request).then((response) => {
       if (response && response.status === 200 && response.type === 'basic') {
         const copy = response.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+        event.waitUntil(
+          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy))
+        );
       }
       return response;
-    }).catch(() => caches.match(event.request, { ignoreSearch: true }).then((cached) => {
-      if (cached) return cached;
-      if (event.request.mode === 'navigate') return caches.match('./index.html');
-      return Response.error();
-    }))
+    }).catch(() =>
+      caches.match(request, { ignoreSearch: true }).then((cached) => {
+        if (cached) return cached;
+        if (request.mode === 'navigate') return caches.match('./index.html');
+        return Response.error();
+      })
+    )
   );
 });
