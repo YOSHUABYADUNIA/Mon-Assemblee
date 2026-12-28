@@ -174,17 +174,19 @@ Cette tranche ne modifie ni les règles métier, ni les structures de données, 
 
 ## 7. Tranche fonctionnelle — suivi des échéances
 
-Branche : `modernisation/suivi-echeances-v1`.
+Branche : `modernisation/suivi-echeances-v2`.
 
-- Espace COBE : les tâches non terminées dont l'échéance est passée affichent une alerte « En retard » ; celles dues aujourd'hui affichent « Échéance aujourd'hui ». Un indicateur global compte les tâches en retard.
-- Espace Secrétariat : même signalement pour les suivis administratifs, avec un compteur global des éléments en retard.
-- Espace Service : les retours de territoires en retard sont signalés et comptabilisés.
-- Les dates sont comparées à la date locale de l'appareil. Les éléments terminés, reçus ou vérifiés ne sont pas signalés comme en retard.
-- Les indicateurs sont calculés à partir des dates et statuts déjà présents ; aucun champ, table, migration ou enregistrement n'est ajouté.
+- Ajout d'un indicateur « En retard » pour les tâches du COBE dont l'échéance est dépassée et qui ne sont pas terminées.
+- Ajout du repère « À faire aujourd'hui » lorsque l'échéance correspond à la date locale du jour.
+- Application du même repère aux suivis administratifs du Secrétariat et aux retours de territoires du Responsable de Service.
+- Les éléments terminés ne sont pas signalés comme en retard.
+- La comparaison se fait sur les dates locales, sans conversion UTC, afin d'éviter un décalage de jour selon le fuseau horaire.
+
+Aucune donnée, date, règle de statut, table Supabase, migration ou clé de stockage n'est modifiée. Les indicateurs sont calculés à l'affichage à partir des échéances déjà enregistrées.
 
 ### Contrôles à effectuer
 
-- Tester une échéance passée, une échéance du jour, une échéance future et un élément terminé dans chacun des espaces concernés.
-- Vérifier les dates sur un appareil Android avec le fuseau local.
-- Exécuter le workflow GitHub Actions avant fusion.
-- Vérifier l'affichage des compteurs lorsque les listes sont vides et lorsqu'elles contiennent plusieurs éléments.
+- Vérifier les échéances passées, du jour et futures sur un appareil Android.
+- Vérifier qu'un élément terminé ne porte plus de badge d'alerte.
+- Vérifier les données historiques contenant une date vide ou non standard.
+- Exécuter le workflow de validation avant fusion.
