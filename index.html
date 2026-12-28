@@ -818,6 +818,21 @@
     .progress-bar.done { background: var(--success); }
     .progress-bar.warn { background: var(--warning); }
 
+    /* Calendrier des discours publics */
+    .talk-calendar { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px; }
+    .talk-calendar-head { text-align:center; font-size:11px; font-weight:700; color:var(--text-muted); padding:7px 2px; }
+    .talk-calendar-day { min-height:104px; min-width:0; padding:7px; border:1px solid var(--border); border-radius:9px; background:var(--surface); display:flex; flex-direction:column; gap:5px; }
+    .talk-calendar-day.is-outside { background:var(--surface-alt); opacity:.55; }
+    .talk-calendar-day.is-today { border:2px solid var(--accent); }
+    .talk-calendar-day-number { font-size:12px; font-weight:700; }
+    .talk-calendar-event { display:block; width:100%; padding:5px; border-radius:6px; background:var(--primary-soft); color:var(--text); font-size:10px; line-height:1.3; text-align:left; overflow-wrap:anywhere; border:0; cursor:pointer; }
+    .talk-calendar-event strong { display:block; }
+    .talk-calendar-add { margin-top:auto; align-self:flex-start; border:0; background:transparent; color:var(--primary-light); font-size:10px; font-weight:700; padding:3px 0; cursor:pointer; }
+    .talk-calendar-toolbar { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:10px 0 14px; }
+    .talk-calendar-month { font-size:16px; font-weight:700; text-transform:capitalize; }
+    .talk-calendar-undated { margin-top:14px; padding:10px; border:1px dashed var(--border-strong); border-radius:9px; }
+    @media (max-width:600px) { .talk-calendar { gap:3px; } .talk-calendar-day { min-height:78px; padding:4px; border-radius:7px; } .talk-calendar-head { font-size:9px; } .talk-calendar-event { font-size:9px; padding:4px 3px; } .talk-calendar-add { font-size:9px; } }
+
     /* Table Wrapper */
     .table-wrap {
       overflow-x: auto;
@@ -3208,6 +3223,22 @@
         const confirmed = week ? week.parts.filter(p => p.status === 'confirmed').length : 0;
         const assigned = week ? week.parts.filter(p => p.memberId).length : 0;
 
+        // Synthèse calculée depuis les programmes hebdomadaires existants.
+        const assignmentSummary = new Map();
+        state.weeks.forEach(candidateWeek => {
+          (Array.isArray(candidateWeek.parts) ? candidateWeek.parts : []).forEach(part => {
+            if (!part.memberId) return;
+            if (!assignmentSummary.has(part.memberId)) assignmentSummary.set(part.memberId, { memberId:part.memberId, total:0, confirmed:0, pending:0, categories:new Set(), weeks:[] });
+            const item = assignmentSummary.get(part.memberId);
+            item.total++;
+            if (part.status === 'confirmed') item.confirmed++; else if (part.status === 'pending') item.pending++;
+            item.categories.add((groupMeta.find(group => group.key === part.category) || {label:part.category || 'Autre'}).label);
+            item.weeks.push(candidateWeek.label || formatDateFr(candidateWeek.date) || 'Semaine sans date');
+          });
+        });
+        const summaryRows = Array.from(assignmentSummary.values()).sort((a,b) => getMemberName(a.memberId,'').localeCompare(getMemberName(b.memberId,''),'fr')).map(item => `
+          <tr><td><strong>${esc(getMemberName(item.memberId,'Membre'))}</strong></td><td>${item.total}</td><td>${item.confirmed}</td><td>${item.pending}</td><td>${esc(Array.from(item.categories).join(' • '))}</td><td>${esc(Array.from(new Set(item.weeks)).slice(-3).reverse().join(' • '))}</td></tr>`).join('');
+
         el.innerHTML = `
           ${renderRoleMemberBanner('Responsable Vie Chrétienne')}
 
@@ -3229,6 +3260,11 @@
               ${week ? `<button class="btn btn-soft btn-sm" id="btnAddPart">+ Partie</button>` : ''}
               ${week ? `<button class="btn btn-secondary btn-sm" id="btnExportWeek">Résumé</button>` : ''}
             </div>
+          </div>
+
+          <div class="card mb-3">
+            <div class="card-header"><div><h3 class="card-title">Suivi des attributions par membre</h3><p class="card-desc">Synthèse calculée depuis les semaines déjà programmées.</p></div></div>
+            ${summaryRows ? `<div class="table-wrap"><table><thead><tr><th>Membre</th><th>Total</th><th>Confirmées</th><th>En attente</th><th>Catégories</th><th>Semaines récentes</th></tr></thead><tbody>${summaryRows}</tbody></table></div>` : `<div class="empty-state"><strong>Aucune attribution enregistrée</strong>Les membres apparaîtront ici dès qu’une partie leur sera attribuée.</div>`}
           </div>
 
           ${week ? `
@@ -3490,62 +3526,35 @@
       // PAGE 2: COORDINATEUR DES ANCIENS
       // ========================
       function publicTalkTabHtml() {
-        const records = state.publicTalkPrograms.filter(record =>
-          Number(record.year) === publicTalkYear && Number(record.month) === publicTalkMonth
-        );
-        const rows = [1, 2, 3, 4, 5].map(weekend => {
-          const record = records.find(item => Number(item.weekend) === weekend);
-          return `
-            <tr>
-              <td><strong>Week-end ${weekend}</strong></td>
-              <td>${record && record.date ? formatDateFr(record.date) : '—'}</td>
-              <td>${record ? `<strong>${esc(record.talkNumber)}</strong><div class="text-sm text-muted">${esc(record.talkTitle)}</div>` : '—'}</td>
-              <td>${record ? esc(getMemberName(record.speakerId, '—')) : '—'}</td>
-              <td>${record ? esc(getMemberName(record.presidentId, '—')) : '—'}</td>
-              <td>${record ? `<strong>${esc(getMemberName(record.paragraphReaderId, '—'))}</strong>${record.paragraph ? `<div class="text-sm text-muted">${esc(record.paragraph)}</div>` : ''}` : '—'}</td>
-              <td>
-                <div class="flex gap-1">
-                  <button class="btn btn-secondary btn-sm" data-public-talk-weekend="${weekend}">${record ? 'Modifier' : '+ Ajouter'}</button>
-                  ${record ? `<button class="btn btn-danger btn-icon btn-sm" data-del-public-talk="${esc(record.id)}" title="Supprimer">✕</button>` : ''}
-                </div>
-              </td>
-            </tr>
-          `;
-        }).join('');
+        const records = state.publicTalkPrograms.filter(record => Number(record.year) === publicTalkYear && Number(record.month) === publicTalkMonth);
+        const firstDay = new Date(publicTalkYear, publicTalkMonth - 1, 1);
+        const daysInMonth = new Date(publicTalkYear, publicTalkMonth, 0).getDate();
+        const mondayOffset = (firstDay.getDay() + 6) % 7;
+        const today = new Date();
+        const todayKey = today.getFullYear() + '-' + String(today.getMonth()+1).padStart(2,'0') + '-' + String(today.getDate()).padStart(2,'0');
+        const byDate = new Map(), undated = [];
+        records.forEach(record => {
+          if (record.date && /^\\d{4}-\\d{2}-\\d{2}$/.test(record.date)) { if (!byDate.has(record.date)) byDate.set(record.date, []); byDate.get(record.date).push(record); }
+          else undated.push(record);
+        });
+        const cells = [];
+        for (let i=0; i<mondayOffset; i++) cells.push('<div class="talk-calendar-day is-outside" aria-hidden="true"></div>');
+        for (let day=1; day<=daysInMonth; day++) {
+          const dateKey = publicTalkYear + '-' + String(publicTalkMonth).padStart(2,'0') + '-' + String(day).padStart(2,'0');
+          const dayRecords = byDate.get(dateKey) || [];
+          const events = dayRecords.map(record => `<button class="talk-calendar-event" data-public-talk-edit="${esc(record.id)}" type="button"><strong>${esc(record.talkNumber || 'Discours')}</strong>${esc(record.talkTitle || 'Programme à compléter')}<span>${esc(getMemberName(record.speakerId,'Orateur à attribuer'))}</span></button>`).join('');
+          cells.push(`<div class="talk-calendar-day ${dateKey === todayKey ? 'is-today' : ''}"><span class="talk-calendar-day-number">${day}</span>${events}<button class="talk-calendar-add" type="button" data-public-talk-date="${dateKey}">+ Ajouter</button></div>`);
+        }
+        const trailing = (7 - (cells.length % 7)) % 7;
+        for (let i=0; i<trailing; i++) cells.push('<div class="talk-calendar-day is-outside" aria-hidden="true"></div>');
+        const undatedHtml = undated.length ? `<div class="talk-calendar-undated"><strong>Programmes sans date précise</strong><div class="item-list mt-2">${undated.map(record => `<div class="item-row"><div><strong>${esc(record.talkNumber)} — ${esc(record.talkTitle)}</strong><div class="item-sub">Week-end ${esc(record.weekend)} • Date à définir</div></div><button class="btn btn-secondary btn-sm" data-public-talk-edit="${esc(record.id)}">Compléter</button></div>`).join('')}</div></div>` : '';
         return `
-          <div class="card-header">
-            <div>
-              <h3 class="card-title">Discours publics & programme du week-end</h3>
-              <p class="card-desc">Programmez le discours, l’orateur, le président et la lecture du Tour de Garde pour chaque week-end du mois.</p>
-            </div>
-            <button class="btn btn-primary btn-sm" id="btnAddPublicTalk">+ Programme</button>
-          </div>
-          <div class="form-grid cols-2 mb-3">
-            <div class="form-group">
-              <label for="publicTalkYearFilter">Année</label>
-              <input type="number" id="publicTalkYearFilter" min="2000" max="2100" step="1" value="${publicTalkYear}" />
-            </div>
-            <div class="form-group">
-              <label for="publicTalkMonthFilter">Mois affiché</label>
-              <select id="publicTalkMonthFilter">
-                ${MONTH_NAMES.map((name, index) => `<option value="${index + 1}" ${index + 1 === publicTalkMonth ? 'selected' : ''}>${name}</option>`).join('')}
-              </select>
-            </div>
-          </div>
-          <div class="stats-grid">
-            <div class="stat-box"><div class="stat-val">${records.length}/5</div><div class="stat-lbl">Week-ends programmés</div></div>
-            <div class="stat-box"><div class="stat-val success">${records.filter(record => record.speakerId).length}</div><div class="stat-lbl">Orateurs attribués</div></div>
-            <div class="stat-box"><div class="stat-val warning">${records.filter(record => record.presidentId).length}</div><div class="stat-lbl">Présidents attribués</div></div>
-          </div>
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>Week-end</th><th>Date</th><th>Discours public</th><th>Orateur</th><th>Président</th><th>Lecteur Tour de Garde</th><th></th></tr></thead>
-              <tbody>${rows}</tbody>
-            </table>
-          </div>
+          <div class="card-header"><div><h3 class="card-title">Discours publics & calendrier du week-end</h3><p class="card-desc">Visualisez les programmes par date et sélectionnez un jour pour ajouter ou modifier un discours.</p></div><button class="btn btn-primary btn-sm" id="btnAddPublicTalk">+ Programme</button></div>
+          <div class="talk-calendar-toolbar"><button class="btn btn-secondary btn-sm" id="publicTalkPrevMonth" aria-label="Mois précédent">‹</button><div class="talk-calendar-month">${MONTH_NAMES[publicTalkMonth-1]} ${publicTalkYear}</div><button class="btn btn-secondary btn-sm" id="publicTalkNextMonth" aria-label="Mois suivant">›</button></div>
+          <div class="talk-calendar"><div class="talk-calendar-head">Lun.</div><div class="talk-calendar-head">Mar.</div><div class="talk-calendar-head">Mer.</div><div class="talk-calendar-head">Jeu.</div><div class="talk-calendar-head">Ven.</div><div class="talk-calendar-head">Sam.</div><div class="talk-calendar-head">Dim.</div>${cells.join('')}</div>
+          <div class="talk-calendar-legend"><span>${records.length} programme(s) ce mois-ci</span><span>•</span><span>${records.filter(record=>record.speakerId).length} orateur(s) attribué(s)</span><span>•</span><span>${records.filter(record=>record.presidentId).length} président(s) attribué(s)</span></div>${undatedHtml}
         `;
       }
-
       function openPublicTalkModal(weekend, selectedDate) {
         const dateParts = selectedDate && /^\d{4}-\d{2}-\d{2}$/.test(selectedDate) ? selectedDate.split('-').map(Number) : null;
         if (dateParts) { publicTalkYear = dateParts[0]; publicTalkMonth = dateParts[1]; }
