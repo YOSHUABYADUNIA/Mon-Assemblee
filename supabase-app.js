@@ -95,6 +95,8 @@
         .supabase-auth-actions .btn { min-height: 42px; }
         .supabase-auth-actions .btn:disabled { opacity: .65; cursor: wait; }
         .supabase-auth-message { min-height: 22px; margin: 10px 0; }
+        .supabase-auth-hint { font-size: 12px; line-height: 1.45; color: var(--text-muted, #64748B); margin: 6px 0 12px; }
+        .supabase-auth-card input:focus { outline: 2px solid var(--accent, #2F6F9F); outline-offset: 1px; }
         .supabase-mfa-qr { max-width: 210px; width: 100%; margin: 10px auto; display: block; }
         .supabase-mfa-secret { font-size: 12px; word-break: break-all; color: var(--muted, #64748B); }
       </style>
@@ -112,7 +114,10 @@
           <label class="supabase-auth-field">Nom complet<input class="supabase-auth-field" type="text" id="supabaseSignupName" autocomplete="name" /></label>
           <label class="supabase-auth-field">E-mail<input class="supabase-auth-field" type="email" id="supabaseSignupEmail" autocomplete="email" /></label>
           <label class="supabase-auth-field">Mot de passe<input class="supabase-auth-field" type="password" id="supabaseSignupPassword" autocomplete="new-password" minlength="8" /></label>
-          <label class="supabase-auth-field">Nom de l’assemblée<input class="supabase-auth-field" type="text" id="supabaseSignupCongregationName" /></label>
+          <label class="supabase-auth-field">Nom de l’assemblée<input class="supabase-auth-field" type="text" id="supabaseSignupCongregationName" autocomplete="organization" /></label>
+          <label class="supabase-auth-field">Code de l’assemblée<input class="supabase-auth-field" type="text" id="supabaseSignupCongregationCode" autocomplete="off" placeholder="Code fourni par votre administrateur" /></label>
+          <label class="supabase-auth-field">Code initial de configuration (première assemblée uniquement)<input class="supabase-auth-field" type="password" id="supabaseSignupSetupCode" autocomplete="off" /></label>
+          <p class="supabase-auth-hint">Pour rejoindre une assemblée existante, saisissez son code. Le code initial est réservé à la création de la toute première assemblée et doit être fourni par l’administrateur de la plateforme.</p>
           <div class="supabase-auth-actions"><button class="btn btn-primary" id="supabaseSignupBtn">Créer mon compte</button></div>
         </div>
         <div id="supabaseMfaPanel" style="display:none">
@@ -188,18 +193,34 @@
 
   async function login() {
     if (!client) {
-      setMessage('La configuration Supabase est manquante ou invalide.', true);
+      setMessage('La configuration Supabase est manquante ou invalide. Contactez l’administrateur.', true);
+      return;
+    }
+    const email = byId('supabaseLoginEmail').value.trim();
+    const password = byId('supabaseLoginPassword').value;
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setMessage('Saisissez une adresse e-mail valide.', true);
+      byId('supabaseLoginEmail').focus();
+      return;
+    }
+    if (!password) {
+      setMessage('Saisissez votre mot de passe.', true);
+      byId('supabaseLoginPassword').focus();
       return;
     }
     if (byId('supabaseLoginBtn').disabled) return;
     setAuthButtonBusy('supabaseLoginBtn', true, 'Connexion…');
     setMessage('Connexion en cours…', false);
     try {
-      const { error } = await client.auth.signInWithPassword({
-        email: byId('supabaseLoginEmail').value.trim(),
-        password: byId('supabaseLoginPassword').value
-      });
-      if (error) setMessage(error.message, true);
+      const { error } = await client.auth.signInWithPassword({ email, password });
+      if (error) {
+        const message = /invalid login credentials/i.test(error.message)
+          ? 'E-mail ou mot de passe incorrect.'
+          : /email not confirmed/i.test(error.message)
+            ? 'Votre adresse e-mail n’est pas encore confirmée. Consultez votre boîte de réception.'
+            : error.message;
+        setMessage(message, true);
+      }
     } catch (error) {
       setMessage(error.message || 'Connexion impossible. Vérifiez votre réseau puis réessayez.', true);
     } finally {
@@ -213,22 +234,50 @@
       return;
     }
     if (byId('supabaseSignupBtn').disabled) return;
+    const fullName = byId('supabaseSignupName').value.trim();
+    const email = byId('supabaseSignupEmail').value.trim();
     const password = byId('supabaseSignupPassword').value;
+    const congregationName = byId('supabaseSignupCongregationName').value.trim();
+    const congregationCode = byId('supabaseSignupCongregationCode').value.trim().toUpperCase();
+    const setupCode = byId('supabaseSignupSetupCode').value.trim();
+    if (!fullName) {
+      setMessage('Saisissez votre nom complet.', true);
+      byId('supabaseSignupName').focus();
+      return;
+    }
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setMessage('Saisissez une adresse e-mail valide.', true);
+      byId('supabaseSignupEmail').focus();
+      return;
+    }
     if (password.length < 8) {
       setMessage('Le mot de passe doit contenir au moins 8 caractères.', true);
+      byId('supabaseSignupPassword').focus();
+      return;
+    }
+    if (!congregationCode && !setupCode) {
+      setMessage('Saisissez le code de votre assemblée. Pour la première assemblée, utilisez le code initial fourni par l’administrateur.', true);
+      byId('supabaseSignupCongregationCode').focus();
+      return;
+    }
+    if (setupCode && !congregationName) {
+      setMessage('Le nom de l’assemblée est obligatoire pour la première configuration.', true);
+      byId('supabaseSignupCongregationName').focus();
       return;
     }
     setAuthButtonBusy('supabaseSignupBtn', true, 'Création du compte…');
     setMessage('Création du compte…', false);
     try {
       const { data, error } = await client.auth.signUp({
-        email: byId('supabaseSignupEmail').value.trim(),
+        email,
         password,
         options: {
           emailRedirectTo: window.location.origin,
           data: {
-            full_name: byId('supabaseSignupName').value.trim(),
-            congregation_name: byId('supabaseSignupCongregationName').value.trim()
+            full_name: fullName,
+            congregation_name: congregationName,
+            congregation_code: congregationCode,
+            setup_code: setupCode
           }
         }
       });
@@ -836,20 +885,25 @@
     client = window.supabase.createClient(config.url, config.publishableKey, {
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
     });
-    const sessionResult = await client.auth.getSession();
-    if (sessionResult.error) {
-      setMessage(sessionResult.error.message, true);
-      return;
+    try {
+      const sessionResult = await client.auth.getSession();
+      if (sessionResult.error) throw sessionResult.error;
+      if (sessionResult.data.session) await handleSession(sessionResult.data.session);
+      client.auth.onAuthStateChange((event, session) => {
+        if (event === 'SIGNED_OUT') {
+          reset();
+          showLogin();
+        } else if (session && event !== 'INITIAL_SESSION') {
+          Promise.resolve(handleSession(session)).catch(error => {
+            setMessage(error.message || 'Impossible de charger votre session. Reconnectez-vous.', true);
+            showAuth();
+          });
+        }
+      });
+    } catch (error) {
+      setMessage(error.message || 'Connexion au service d’authentification impossible. Vérifiez votre réseau.', true);
+      showLogin();
     }
-    if (sessionResult.data.session) await handleSession(sessionResult.data.session);
-    client.auth.onAuthStateChange((event, session) => {
-      if (event === 'SIGNED_OUT') {
-        reset();
-        showLogin();
-      } else if (session && event !== 'INITIAL_SESSION') {
-        handleSession(session);
-      }
-    });
   }
 
   window.SupabaseApp = {
