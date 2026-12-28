@@ -233,7 +233,7 @@ Branche : `modernisation/historique-attributions-vcm`.
 
 ### Fondation Android ajoutée
 
-- Capacitor 9 enveloppe les ressources web compilées localement dans une application Android installable.
+- Capacitor 8 enveloppe les ressources web compilées localement dans une application Android installable.
 - L'interface existante reste la source de vérité ; aucun remplacement des écrans, du modèle de données ou de Supabase.
 - Pont natif préparé pour la barre d'état et l'écran de démarrage Android.
 - Les ressources web sont copiées dans `www/` et synchronisées dans le projet Android généré au build.
@@ -248,7 +248,7 @@ L'APK debug n'est pas une version Play Store signée. La publication publique ex
 
 ### Contrôles avant diffusion
 
-- Générer et installer l'APK sur Android 8+ ; tester connexion, inscription, MFA, navigation, formulaires, clavier et liens externes.
+- Générer et installer l'APK sur Android 7+ ; tester connexion, inscription, MFA, navigation, formulaires, clavier et liens externes.
 - Vérifier que Supabase Auth conserve la session après fermeture/réouverture et que RLS continue d'isoler les assemblées.
 - Vérifier les fonctions hors ligne ; ne pas présenter les opérations Supabase comme disponibles sans réseau.
 - Contrôler la barre d'état, l'écran de démarrage, le bouton Retour Android et les tailles d'écran.
