@@ -56,3 +56,19 @@ Les scénarios manuels sont documentés dans supabase/tests/security-scenarios.m
 ## Feuille de route
 
 Consulter docs/modernisation-identite-produit.md pour l'audit de départ, la direction de marque et les étapes de modernisation sans rupture.
+
+
+## Application mobile Android
+
+Le projet conserve son déploiement web/PWA et ajoute une application Android native basée sur Capacitor 9. L'application Android embarque les fichiers web localement dans son APK : elle ne se contente pas d'ouvrir l'URL publique. L'authentification et les données synchronisées continuent d'utiliser les services existants ; les modules encore stockés localement restent locaux.
+
+### Générer l'APK de test
+
+1. Dans GitHub, ouvrir **Actions → Build Mon Assemblée Android**.
+2. Choisir **Run workflow** sur la branche souhaitée.
+3. Après réussite, ouvrir l'exécution et télécharger l'artefact **Mon-Assemblee-Android-debug**.
+4. Extraire l'APK sur Android, l'ouvrir et autoriser l'installation depuis cette source si Android le demande.
+
+Le workflow utilise les secrets du dépôt `SUPABASE_URL` et `SUPABASE_PUBLISHABLE_KEY`. L'APK debug sert aux essais et à l'installation interne. Une version de production signée et une publication Play Store nécessitent une clé de signature privée conservée dans les secrets GitHub ; elle ne doit jamais être commise dans le dépôt.
+
+Capacitor 9 requiert Node.js 24 et compile pour Android API 37 ; il prend en charge Android 8.0/API 26 ou supérieur. La version web/PWA reste disponible séparément.
