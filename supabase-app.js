@@ -53,6 +53,23 @@
     if (!el) return;
     el.textContent = text || '';
     el.style.color = isError ? '#B91C1C' : '#475569';
+    el.setAttribute('role', isError ? 'alert' : 'status');
+    el.setAttribute('aria-live', isError ? 'assertive' : 'polite');
+  }
+
+  function setAuthButtonBusy(id, busy, pendingLabel) {
+    const button = byId(id);
+    if (!button) return;
+    if (busy) {
+      if (!button.dataset.idleLabel) button.dataset.idleLabel = button.textContent.trim();
+      button.disabled = true;
+      button.setAttribute('aria-busy', 'true');
+      button.textContent = pendingLabel;
+    } else {
+      button.disabled = false;
+      button.removeAttribute('aria-busy');
+      if (button.dataset.idleLabel) button.textContent = button.dataset.idleLabel;
+    }
   }
 
   function showPanel(name) {
@@ -72,7 +89,11 @@
       <style>
         .supabase-auth-card { max-width: 480px; width: 100%; }
         .supabase-auth-field { display: block; width: 100%; margin: 10px 0; padding: 11px 12px; border: 1px solid var(--border-strong, #CBD5E1); border-radius: 10px; background: var(--card, #fff); color: var(--text, #0F172A); }
+        .supabase-auth-field input { box-sizing: border-box; min-height: 44px; margin-top: 6px; }
+        .supabase-auth-field:focus-within { border-color: var(--accent, #B68A55); }
         .supabase-auth-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+        .supabase-auth-actions .btn { min-height: 42px; }
+        .supabase-auth-actions .btn:disabled { opacity: .65; cursor: wait; }
         .supabase-auth-message { min-height: 22px; margin: 10px 0; }
         .supabase-mfa-qr { max-width: 210px; width: 100%; margin: 10px auto; display: block; }
         .supabase-mfa-secret { font-size: 12px; word-break: break-all; color: var(--muted, #64748B); }
@@ -81,7 +102,7 @@
         <div class="lock-icon">✓</div>
         <h2>Mon Assemblée</h2>
         <p>Connectez-vous pour accéder aux données autorisées par votre rôle.</p>
-        <div class="supabase-auth-message" id="supabaseAuthMessage"></div>
+        <div class="supabase-auth-message" id="supabaseAuthMessage" role="status" aria-live="polite" aria-atomic="true"></div>
         <div id="supabaseLoginPanel">
           <label class="supabase-auth-field">E-mail<input class="supabase-auth-field" type="email" id="supabaseLoginEmail" autocomplete="email" placeholder="frere@exemple.org" /></label>
           <label class="supabase-auth-field">Mot de passe<input class="supabase-auth-field" type="password" id="supabaseLoginPassword" autocomplete="current-password" /></label>
@@ -172,12 +193,20 @@
       setMessage('La configuration Supabase est manquante ou invalide.', true);
       return;
     }
+    if (byId('supabaseLoginBtn').disabled) return;
+    setAuthButtonBusy('supabaseLoginBtn', true, 'Connexion…');
     setMessage('Connexion en cours…', false);
-    const { error } = await client.auth.signInWithPassword({
-      email: byId('supabaseLoginEmail').value.trim(),
-      password: byId('supabaseLoginPassword').value
-    });
-    if (error) setMessage(error.message, true);
+    try {
+      const { error } = await client.auth.signInWithPassword({
+        email: byId('supabaseLoginEmail').value.trim(),
+        password: byId('supabaseLoginPassword').value
+      });
+      if (error) setMessage(error.message, true);
+    } catch (error) {
+      setMessage(error.message || 'Connexion impossible. Vérifiez votre réseau puis réessayez.', true);
+    } finally {
+      setAuthButtonBusy('supabaseLoginBtn', false);
+    }
   }
 
   async function signup() {
@@ -185,31 +214,39 @@
       setMessage('La configuration Supabase est manquante ou invalide.', true);
       return;
     }
+    if (byId('supabaseSignupBtn').disabled) return;
     const password = byId('supabaseSignupPassword').value;
     if (password.length < 8) {
       setMessage('Le mot de passe doit contenir au moins 8 caractères.', true);
       return;
     }
+    setAuthButtonBusy('supabaseSignupBtn', true, 'Création du compte…');
     setMessage('Création du compte…', false);
-    const { data, error } = await client.auth.signUp({
-      email: byId('supabaseSignupEmail').value.trim(),
-      password,
-      options: {
-        emailRedirectTo: window.location.origin,
-        data: {
-          full_name: byId('supabaseSignupName').value.trim(),
-          congregation_name: byId('supabaseSignupCongregationName').value.trim(),
-          congregation_code: byId('supabaseSignupCongregationCode').value.trim(),
-          setup_code: byId('supabaseSignupSetupCode').value.trim()
+    try {
+      const { data, error } = await client.auth.signUp({
+        email: byId('supabaseSignupEmail').value.trim(),
+        password,
+        options: {
+          emailRedirectTo: window.location.origin,
+          data: {
+            full_name: byId('supabaseSignupName').value.trim(),
+            congregation_name: byId('supabaseSignupCongregationName').value.trim(),
+            congregation_code: byId('supabaseSignupCongregationCode').value.trim(),
+            setup_code: byId('supabaseSignupSetupCode').value.trim()
+          }
         }
+      });
+      if (error) {
+        setMessage(error.message, true);
+        return;
       }
-    });
-    if (error) {
-      setMessage(error.message, true);
-      return;
+      if (data.session) await handleSession(data.session);
+      else setMessage('Vérifiez votre e-mail pour confirmer votre compte.', false);
+    } catch (error) {
+      setMessage(error.message || 'Création du compte impossible. Vérifiez votre réseau puis réessayez.', true);
+    } finally {
+      setAuthButtonBusy('supabaseSignupBtn', false);
     }
-    if (data.session) await handleSession(data.session);
-    else setMessage('Vérifiez votre e-mail pour confirmer votre compte.', false);
   }
 
   async function logout() {
