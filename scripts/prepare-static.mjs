@@ -1,4 +1,5 @@
 import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { build } from 'esbuild';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -33,4 +34,14 @@ writeFileSync(
   resolve(output, 'supabase-config.js'),
   `window.SUPABASE_CONFIG = {\n  url: ${JSON.stringify(url)},\n  publishableKey: ${JSON.stringify(publishableKey)}\n};\n`
 );
-console.log(`Static site prepared in ${output}`);
+await build({
+  entryPoints: [resolve(root, 'mobile/native-bridge.js')],
+  bundle: true,
+  format: 'iife',
+  platform: 'browser',
+  target: ['chrome60'],
+  minify: true,
+  legalComments: 'none',
+  outfile: resolve(output, 'native-bridge.js')
+});
+console.log(`Static site and native bridge prepared in ${output}`);
