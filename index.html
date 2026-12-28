@@ -3102,6 +3102,17 @@
       });
       }
 
+      // Historique non bloquant : nombre d'autres semaines où ce membre a reçu
+      // une partie de la même catégorie. Aucune donnée n'est créée ou modifiée.
+      function getOtherWeekAssignmentCount(memberId, category, currentId) {
+        if (!memberId || !category) return 0;
+        return state.weeks.filter(candidateWeek =>
+          candidateWeek.id !== currentId &&
+          Array.isArray(candidateWeek.parts) &&
+          candidateWeek.parts.some(part => part.category === category && part.memberId === memberId)
+        ).length;
+      }
+
       // ========================
       // PAGE 1: VIE CHRÉTIENNE
       // ========================
@@ -3129,6 +3140,10 @@
             } else {
               list.forEach(p => {
                 const isDemo = p.category === 'ministere';
+                const historyWeeks = getOtherWeekAssignmentCount(p.memberId, p.category, week.id);
+                const historyHint = historyWeeks
+                  ? `<div class="text-sm text-muted" role="status" style="margin-top:6px;">Historique : attribution de ce membre dans ${historyWeeks} autre${historyWeeks > 1 ? 's' : ''} semaine${historyWeeks > 1 ? 's' : ''} programmée${historyWeeks > 1 ? 's' : ''}.</div>`
+                  : '';
                 partsHtml += `
                   <div class="assign-row">
                     <div class="assign-top">
@@ -3158,6 +3173,7 @@
                         <option value="confirmed" ${p.status === 'confirmed' ? 'selected' : ''}>Confirmé</option>
                       </select>
                     </div>
+                    ${historyHint}
                   </div>
                 `;
               });
