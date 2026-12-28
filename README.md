@@ -2,6 +2,8 @@
 
 **Une assemblée organisée, une coordination sereine.**
 
+Identité premium : bleu nuit, nuances ivoire et accent champagne, avec un emblème original représentant une communauté réunie.
+
 Mon Assemblée est une application web progressive (PWA) indépendante destinée à faciliter la coordination quotidienne d'une assemblée locale : organisation des réunions, suivi des responsabilités, activité de prédication, communication interne et gestion des informations selon les droits de chaque utilisateur.
 
 > Projet indépendant : il ne constitue pas une application officielle. Les marques, publications et contenus de tiers restent la propriété de leurs détenteurs.
