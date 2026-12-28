@@ -171,3 +171,22 @@ Cette tranche ne modifie ni les règles métier, ni les structures de données, 
 - Vérifier l'accès aux cartes par clavier et la présence de `aria-current` sur la destination active.
 - Exécuter le workflow GitHub Actions et contrôler le résultat avant toute fusion.
 - Tester les parcours de chaque rôle avec des comptes de test ; aucune validation réelle des droits métier n'est revendiquée par cette tranche.
+
+## 7. Tranche fonctionnelle — suivi des échéances
+
+Branche : `modernisation/suivi-echeances-v2`.
+
+- Ajout d'un indicateur « En retard » pour les tâches du COBE dont l'échéance est dépassée et qui ne sont pas terminées.
+- Ajout du repère « À faire aujourd'hui » lorsque l'échéance correspond à la date locale du jour.
+- Application du même repère aux suivis administratifs du Secrétariat et aux retours de territoires du Responsable de Service.
+- Les éléments terminés ne sont pas signalés comme en retard.
+- La comparaison se fait sur les dates locales, sans conversion UTC, afin d'éviter un décalage de jour selon le fuseau horaire.
+
+Aucune donnée, date, règle de statut, table Supabase, migration ou clé de stockage n'est modifiée. Les indicateurs sont calculés à l'affichage à partir des échéances déjà enregistrées.
+
+### Contrôles à effectuer
+
+- Vérifier les échéances passées, du jour et futures sur un appareil Android.
+- Vérifier qu'un élément terminé ne porte plus de badge d'alerte.
+- Vérifier les données historiques contenant une date vide ou non standard.
+- Exécuter le workflow de validation avant fusion.
