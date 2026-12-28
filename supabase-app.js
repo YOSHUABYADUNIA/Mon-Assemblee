@@ -198,7 +198,7 @@
     }
     const email = byId('supabaseLoginEmail').value.trim();
     const password = byId('supabaseLoginPassword').value;
-    if (!email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       setMessage('Saisissez une adresse e-mail valide.', true);
       byId('supabaseLoginEmail').focus();
       return;
@@ -245,7 +245,7 @@
       byId('supabaseSignupName').focus();
       return;
     }
-    if (!email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       setMessage('Saisissez une adresse e-mail valide.', true);
       byId('supabaseSignupEmail').focus();
       return;
@@ -269,7 +269,7 @@
     setMessage('Création du compte…', false);
     try {
       const { data, error } = await client.auth.signUp({
-        email: byId('supabaseSignupEmail').value.trim(),
+        email,
         password,
         options: {
           emailRedirectTo: window.location.origin,
