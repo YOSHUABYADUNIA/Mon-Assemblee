@@ -60,7 +60,7 @@ Consulter docs/modernisation-identite-produit.md pour l'audit de départ, la dir
 
 ## Application mobile Android
 
-Le projet conserve son déploiement web/PWA et ajoute une application Android native basée sur Capacitor 9. L'application Android embarque les fichiers web localement dans son APK : elle ne se contente pas d'ouvrir l'URL publique. L'authentification et les données synchronisées continuent d'utiliser les services existants ; les modules encore stockés localement restent locaux.
+Le projet conserve son déploiement web/PWA et ajoute une application Android native basée sur Capacitor 8. L'application Android embarque les fichiers web localement dans son APK : elle ne se contente pas d'ouvrir l'URL publique. L'authentification et les données synchronisées continuent d'utiliser les services existants ; les modules encore stockés localement restent locaux.
 
 ### Générer l'APK de test
 
@@ -71,4 +71,4 @@ Le projet conserve son déploiement web/PWA et ajoute une application Android na
 
 Le workflow utilise les secrets du dépôt `SUPABASE_URL` et `SUPABASE_PUBLISHABLE_KEY`. L'APK debug sert aux essais et à l'installation interne. Une version de production signée et une publication Play Store nécessitent une clé de signature privée conservée dans les secrets GitHub ; elle ne doit jamais être commise dans le dépôt.
 
-Capacitor 9 requiert Node.js 24 et compile pour Android API 37 ; il prend en charge Android 8.0/API 26 ou supérieur. La version web/PWA reste disponible séparément.
+Capacitor 8 requiert Node.js 24 et compile pour Android API 36 ; il prend en charge Android 7.0/API 24 ou supérieur. La version web/PWA reste disponible séparément.
