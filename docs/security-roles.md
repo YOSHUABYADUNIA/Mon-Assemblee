@@ -2,7 +2,7 @@
 
 ## Périmètre
 
-La migration `supabase/migrations/2026-12-26_mon_assemblee_auth.sql` initialise le projet Supabase **Mon Assemblée** (`iuesvhqcjkngbdaxybkg`) avec Supabase Auth, les profils, les congrégations, les groupes, les membres, les rapports, les tâches, les rôles, l’audit et les policies RLS. Les migrations `2026-12-27_coordinator_ministry.sql`, `2026-12-28_proclaimer_assembly.sql` et `2026-12-28_roles_structure.sql` ajoutent les programmes, publications, demandes/avis, territoires, fonctions, rôles d’assemblée avec adjoints et attributions de prédication.
+La migration `supabase/migrations/2026-12-26_mon_assemblee_auth.sql` initialise le projet Supabase **Mon Assemblée** (`iuesvhqcjkngbdaxybkg`) avec Supabase Auth, les profils, les congrégations, les groupes, les membres, les rapports, les tâches, les rôles, l’audit et les policies RLS. Les migrations `2026-12-27_coordinator_ministry.sql`, `2026-12-28_proclaimer_assembly.sql`, `2026-12-28_roles_structure.sql` et `2026-12-28_roles_refinements.sql` ajoutent les programmes, publications, demandes/avis, territoires, fonctions, rôles d’assemblée avec adjoints, attributions de prédication et gestion des assemblées de la plateforme.
 
 Le PWA synchronise **membres**, **rapports mensuels**, **tâches**, **programmes de réunions**, **activités mensuelles**, **publications d’assemblée**, **demandes/avis**, **territoires**, **fonctions**, **rôles d’assemblée** et **attributions de prédication**. Les autres modules utilisables progressivement restent dans `jw_assemblee_modules_v2` dans `localStorage` ; ils ne sont pas encore migrés.
 
@@ -18,7 +18,7 @@ Le PWA synchronise **membres**, **rapports mensuels**, **tâches**, **programmes
 | Coordinateur du collège des anciens (`COBE_COORDINATOR`) | Programme des réunions, membres et tâches des anciens, publication d’assemblée et gestion des fonctions, rôles avec adjoints et attributions de prédication de sa congrégation. |
 | Administrateur local | Gestion des données principales et des profils de sa congrégation. |
 | Coordinateur VCM | Programme des réunions, ses propres données et publication d’assemblée. |
-| Administrateur technique | Gestion centralisée des utilisateurs et attribution des coordinateurs COBE, sans congrégation ni fiche membre d’assemblée. |
+| Administrateur technique | Gestion centralisée des utilisateurs, attribution des coordinateurs COBE et gestion des assemblées de la plateforme, sans appartenance à une assemblée ni fiche membre. |
 
 ## Premier compte et inscription
 
@@ -47,10 +47,10 @@ Le script `scripts/prepare-static.mjs` génère le site statique et injecte les 
 
 - `profiles.role_id` conserve uniquement les rôles d’accès (`PROCLAIMER`, `COBE_COORDINATOR`, `SECRETARY`, `VCM_COORDINATOR`, `SERVICE_OVERSEER`, etc.).
 - La colonne `roles.category` distingue `access`, `function`, `assembly` et `ministry`. Les adjoints ont `is_adjoint = true` et un `parent_role_id`.
-- `member_functions` contient les fonctions **Ancien** et **Assistant ministériel**. Le formulaire de fiche membre ne les définit plus ; les anciennes valeurs sont conservées lors d’une édition.
-- `member_assembly_roles` contient les rôles d’assemblée. Un rôle principal doit avoir un adjoint différent, appartenant à la même congrégation ; un rôle adjoint ne demande pas d’adjoint supplémentaire.
-- `ministry_assignments` contient **Missionnaire**, **Pionnier spécial**, **Pionnier permanent**, **Pionnier auxiliaire** et **Proclamateur non baptisé**.
-- Seuls le coordinateur COBE et l’administrateur local de la congrégation gèrent ces attributions. L’administrateur technique ne peut pas les gérer depuis une congrégation.
+- `member_functions` contient les fonctions **Ancien** et **Assistant ministériel**, avec **une seule fonction par membre**. Le formulaire de fiche membre ne les définit plus ; les anciennes valeurs sont conservées lors d’une édition.
+- `member_assembly_roles` contient les rôles d’assemblée. Un membre peut avoir **plusieurs rôles d’assemblée**, mais chaque rôle principal doit avoir un adjoint différent, appartenant à la même congrégation ; un rôle adjoint ne demande pas d’adjoint supplémentaire.
+- `ministry_assignments` contient **Missionnaire**, **Pionnier spécial**, **Pionnier permanent**, **Pionnier auxiliaire** et **Proclamateur non baptisé**, avec **une seule attribution de prédication par membre**.
+- Seuls le coordinateur COBE et l’administrateur local de la congrégation gèrent ces attributions. L’administrateur technique ne les gère pas depuis une congrégation, mais peut créer, modifier ou suspendre les assemblées enregistrées dans `congregations` ; la suppression d’une assemblée reste interdite via l’API.
 - Les triggers et la contrainte `profiles_technical_admin_no_congregation` empêchent toute congrégation, tout groupe ou toute fiche membre d’être associé à un administrateur technique.
 
 ## Proclamateurs, publications et territoires
