@@ -1838,6 +1838,29 @@
         return html;
       }
 
+      function getLocalDateISO() {
+        const now = new Date();
+        const year = now.getFullYear();
+        const month = String(now.getMonth() + 1).padStart(2, '0');
+        const day = String(now.getDate()).padStart(2, '0');
+        return year + '-' + month + '-' + day;
+      }
+
+      function isOverdueDate(date, status) {
+        if (!date || status === 'Terminé' || status === 'Reçu' || status === 'Vérifié') return false;
+        const due = String(date).slice(0, 10);
+        return /^\\d{4}-\\d{2}-\\d{2}$/.test(due) && due < getLocalDateISO();
+      }
+
+      function deadlineIndicator(date, status) {
+        if (!date || status === 'Terminé' || status === 'Reçu' || status === 'Vérifié') return '';
+        const due = String(date).slice(0, 10);
+        if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(due)) return '';
+        if (due < getLocalDateISO()) return '<span class="badge badge-danger">En retard</span>';
+        if (due === getLocalDateISO()) return '<span class="badge badge-warning">Échéance aujourd’hui</span>';
+        return '';
+      }
+
       function statusBadge(status) {
         const map = {
           confirmed: ['badge-success', 'Confirmé'],
@@ -3621,6 +3644,7 @@
         const el = document.getElementById('page-coord');
         const pendingTasks = state.elderTasks.filter(t => t.status !== 'Terminé').length;
         const doneTasks = state.elderTasks.filter(t => t.status === 'Terminé').length;
+        const overdueTasks = state.elderTasks.filter(t => isOverdueDate(t.dueDate, t.status)).length;
 
         let tabContent = '';
         if (coordSubTab === 'meetings') {
@@ -3751,6 +3775,7 @@
             <div class="stat-box"><div class="stat-val">${state.soundAssignments.length}</div><div class="stat-lbl">Équipes son & accueil</div></div>
             <div class="stat-box"><div class="stat-val warning">${pendingTasks}</div><div class="stat-lbl">Tâches en cours</div></div>
             <div class="stat-box"><div class="stat-val success">${doneTasks}</div><div class="stat-lbl">Tâches terminées</div></div>
+            <div class="stat-box"><div class="stat-val danger">${overdueTasks}</div><div class="stat-lbl">Tâches en retard</div></div>
           </div>
 
           <div class="subtabs">
@@ -4309,6 +4334,7 @@
         const el = document.getElementById('page-secretaire');
         const acc = computeAccountsBalance();
         const pendingReports = state.monthlyReports.filter(r => r.status !== 'Reçu').length;
+        const overdueAdmin = state.secretaryAdmin.filter(item => isOverdueDate(item.dueDate, item.status)).length;
 
         let tabContent = '';
         if (secSubTab === 'reports') {
@@ -4458,6 +4484,7 @@
             <div class="stat-box"><div class="stat-val warning">${pendingReports}</div><div class="stat-lbl">Rapports en attente</div></div>
             <div class="stat-box"><div class="stat-val success" style="font-size:16px;">${formatMoney(acc.balance)}</div><div class="stat-lbl">Solde comptable</div></div>
             <div class="stat-box"><div class="stat-val">${state.secretaryAdmin.filter(x => x.status !== 'Terminé').length}</div><div class="stat-lbl">Suivis admin ouverts</div></div>
+            <div class="stat-box"><div class="stat-val danger">${overdueAdmin}</div><div class="stat-lbl">Suivis en retard</div></div>
           </div>
 
           <div class="subtabs">
@@ -4654,6 +4681,7 @@
         const freeCount = state.territories.filter(t => t.status === 'Libre').length;
         const activeCount = state.territories.filter(t => t.status === 'En cours' || t.status === 'Attribué').length;
         const doneCount = state.territories.filter(t => t.status === 'Terminé').length;
+        const overdueTerritories = state.territories.filter(t => isOverdueDate(t.dueDate, t.status)).length;
         const filteredTerr = state.territories.filter(t => !territoryStatusFilter || t.status === territoryStatusFilter);
 
         let tabContent = '';
@@ -4752,6 +4780,7 @@
             <div class="stat-box"><div class="stat-val">${state.territories.length}</div><div class="stat-lbl">Territoires totaux</div></div>
             <div class="stat-box"><div class="stat-val warning">${activeCount}</div><div class="stat-lbl">En cours / Attribués</div></div>
             <div class="stat-box"><div class="stat-val success">${doneCount}</div><div class="stat-lbl">Terminés</div></div>
+            <div class="stat-box"><div class="stat-val danger">${overdueTerritories}</div><div class="stat-lbl">Retours en retard</div></div>
             <div class="stat-box"><div class="stat-val">${state.groupVisits.filter(v => v.status !== 'Terminé').length}</div><div class="stat-lbl">Visites à venir</div></div>
           </div>
 
