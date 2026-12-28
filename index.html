@@ -1690,6 +1690,21 @@
         return parts[2] + '/' + parts[1] + '/' + parts[0];
       }
 
+      // Échéances : comparaison en date locale pour éviter les décalages UTC.
+      function dueDateBadge(dateStr, completed) {
+        if (!dateStr || completed) return '';
+        const parts = String(dateStr).split('-').map(Number);
+        if (parts.length !== 3 || parts.some(part => !Number.isFinite(part))) return '';
+        const due = new Date(parts[0], parts[1] - 1, parts[2]);
+        if (Number.isNaN(due.getTime())) return '';
+        const today = new Date();
+        const todayLocal = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+        const dueLocal = new Date(due.getFullYear(), due.getMonth(), due.getDate());
+        if (dueLocal < todayLocal) return '<span class="badge badge-danger" aria-label="Échéance dépassée">En retard</span>';
+        if (dueLocal.getTime() === todayLocal.getTime()) return '<span class="badge badge-warning" aria-label="Échéance aujourd’hui">À faire aujourd’hui</span>';
+        return '';
+      }
+
       function formatDateTimeFr(value) {
         if (!value) return '—';
         const date = new Date(value);
@@ -3706,7 +3721,7 @@
                   <div class="item-row-top">
                     <div>
                       <div class="item-title" style="${t.status === 'Terminé' ? 'text-decoration:line-through;color:var(--text-muted);' : ''}">${esc(t.title)}</div>
-                      <div class="item-sub">Responsable : <strong>${esc(getMemberName(t.ownerId))}</strong> • Échéance : ${formatDateFr(t.dueDate)}</div>
+                      <div class="item-sub">Responsable : <strong>${esc(getMemberName(t.ownerId))}</strong> • Échéance : ${formatDateFr(t.dueDate)} ${dueDateBadge(t.dueDate, t.status === 'Terminé')}</div>
                     </div>
                     <div class="flex items-center gap-1" style="flex-wrap:wrap;justify-content:flex-end;">
                       ${statusBadge(t.priority)}
@@ -4414,7 +4429,7 @@
                   <div class="item-row-top">
                     <div>
                       <div class="item-title">${esc(item.title)}</div>
-                      <div class="item-sub">${esc(item.category)} • Échéance : ${formatDateFr(item.dueDate)}</div>
+                      <div class="item-sub">${esc(item.category)} • Échéance : ${formatDateFr(item.dueDate)} ${dueDateBadge(item.dueDate, item.status === 'Terminé')}</div>
                     </div>
                     <div class="flex items-center gap-1">
                       ${statusBadge(item.status)}
@@ -4686,7 +4701,7 @@
                       <div class="progress-wrap"><div class="progress-bar ${progCls}" style="width:${t.progress}%"></div></div>
                     </div>
                     <div class="flex items-center justify-between text-sm text-muted" style="flex-wrap:wrap;gap:6px;">
-                      <span>${t.assignedDate ? 'Attribué le ' + formatDateFr(t.assignedDate) : 'Non attribué'} ${t.dueDate ? '• Retour : ' + formatDateFr(t.dueDate) : ''}</span>
+                      <span>${t.assignedDate ? 'Attribué le ' + formatDateFr(t.assignedDate) : 'Non attribué'} ${t.dueDate ? '• Retour : ' + formatDateFr(t.dueDate) : ''} ${dueDateBadge(t.dueDate, t.status === 'Terminé')}</span>
                       <div class="flex gap-1">
                         <button class="btn btn-soft btn-sm" data-bump-terr="${esc(t.id)}" data-val="25">+25%</button>
                         <button class="btn btn-secondary btn-sm" data-bump-terr="${esc(t.id)}" data-val="100">Terminer</button>
