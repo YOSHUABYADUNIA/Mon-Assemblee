@@ -1588,13 +1588,16 @@
           accounts: [],
           audits: [],
           groupVisits: [],
-          territories: []
+          territories: [],
+          memberFunctions: [],
+          memberAssemblyRoles: [],
+          ministryAssignments: []
         };
       }
 
       const ARRAY_FIELDS = [
         'members', 'weeks', 'elderMeetings', 'soundAssignments', 'elderTasks', 'publicTalkPrograms',
-        'monthlyReports', 'ministryActivities', 'assemblyPublications', 'assemblyRequests', 'secretaryAdmin', 'meetingAttendance', 'publications', 'accounts', 'audits', 'groupVisits', 'territories'
+        'monthlyReports', 'ministryActivities', 'assemblyPublications', 'assemblyRequests', 'secretaryAdmin', 'meetingAttendance', 'publications', 'accounts', 'audits', 'groupVisits', 'territories', 'memberFunctions', 'memberAssemblyRoles', 'ministryAssignments'
       ];
 
       /* Fusionne des données importées/lues avec les valeurs par défaut :
@@ -1934,12 +1937,6 @@
               </select>
             </div>
             <div class="form-group">
-              <label for="mfRole">Attribution / Statut</label>
-              <select id="mfRole">
-                ${MEMBER_ROLES.map(r => `<option value="${esc(r)}" ${m.role === r ? 'selected' : ''}>${esc(r)}</option>`).join('')}
-              </select>
-            </div>
-            <div class="form-group">
               <label for="mfGroup">Groupe de prédication</label>
               <select id="mfGroup">
                 ${GROUPS.map(g => `<option value="${esc(g)}" ${m.group === g ? 'selected' : ''}>${esc(g)}</option>`).join('')}
@@ -1951,7 +1948,7 @@
             </div>
             <div class="form-group" style="grid-column: 1 / -1;">
               <label for="mfNotes">Notes / Responsabilités</label>
-              <textarea id="mfNotes" placeholder="Ex. Sonorisation, accueil, disponibilité...">${esc(m.notes)}</textarea>
+              <textarea id="mfNotes" placeholder="Notes administratives...">${esc(m.notes)}</textarea>
             </div>
           </div>
         `;
@@ -1969,7 +1966,7 @@
             id: existing ? existing.id : uid('m'),
             name,
             gender: document.getElementById('mfGender').value,
-            role: document.getElementById('mfRole').value,
+            role: existing ? existing.role : 'Proclamateur',
             group: document.getElementById('mfGroup').value,
             phone: document.getElementById('mfPhone').value.trim(),
             notes: document.getElementById('mfNotes').value.trim()
@@ -2045,6 +2042,7 @@
         const weeks = state.weeks.slice().sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
         const canManageRoles = Boolean(window.SupabaseApp && window.SupabaseApp.canManageRoles && window.SupabaseApp.canManageRoles());
         const canPublish = canPublishAssembly();
+        const canManageAssignments = Boolean(window.SupabaseApp && window.SupabaseApp.canManageAssignments && window.SupabaseApp.canManageAssignments());
         const publications = (state.assemblyPublications || []).slice().sort((a, b) => String(b.publishedAt || '').localeCompare(String(a.publishedAt || '')));
         const requests = (state.assemblyRequests || []).slice().sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
         const myTerritories = member ? state.territories.filter(territory => territory.memberId === member.id) : [];
@@ -2197,6 +2195,16 @@
             <div class="item-list">${requestHtml}</div>
           </div>
 
+          ${canManageAssignments ? `<div class="card mb-3">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">Fonctions et attributions</h3>
+                <p class="card-desc">Attribuez les fonctions, les rôles d’assemblée avec leurs adjoints et le service de prédication aux membres de votre congrégation.</p>
+              </div>
+              <button class="btn btn-primary btn-sm" id="btnManageAssignments">Gérer les attributions</button>
+            </div>
+          </div>` : ''}
+
           ${canManageRoles ? `<div class="card">
             <div class="card-header">
               <div>
@@ -2234,6 +2242,8 @@
         if (publishButton) publishButton.addEventListener('click', openAssemblyPublicationModal);
         const requestButton = document.getElementById('btnNewAssemblyRequest');
         if (requestButton) requestButton.addEventListener('click', openAssemblyRequestModal);
+        const assignmentsButton = document.getElementById('btnManageAssignments');
+        if (assignmentsButton) assignmentsButton.addEventListener('click', openAssignmentManagerModal);
         const manageButton = document.getElementById('btnManageRoles');
         if (manageButton) manageButton.addEventListener('click', openRoleManagementModal);
       }
@@ -2400,6 +2410,130 @@
         });
       }
 
+      async function openAssignmentManagerModal() {
+        const profile = currentSupabaseProfile();
+        if (!profile || !window.SupabaseApp.canManageAssignments()) {
+          toast('Vous n’êtes pas autorisé à gérer les attributions de cette assemblée.', 'error');
+          return;
+        }
+        openModal('Fonctions et attributions', '<p>Chargement des rôles…</p>', '<button class="btn btn-secondary" id="asLoadingClose">Fermer</button>');
+        document.getElementById('asLoadingClose').addEventListener('click', closeModal);
+        try {
+          const roles = await window.SupabaseApp.listRoles();
+          const groups = [
+            { category: 'function', label: 'Fonctions' },
+            { category: 'assembly', label: 'Rôles d’assemblée' },
+            { category: 'ministry', label: 'Service de prédication' }
+          ];
+          const roleOptions = groups.map(group => {
+            const options = roles.filter(role => role.category === group.category).map(role =>
+              `<option value="${esc(role.id)}">${esc(role.label_fr)}${role.is_adjoint ? ' (adjoint)' : ''}</option>`
+            ).join('');
+            return options ? `<optgroup label="${esc(group.label)}">${options}</optgroup>` : '';
+          }).join('');
+          const assignmentItems = [
+            ...state.memberFunctions.map(item => Object.assign({ key: 'memberFunctions', type: 'Fonction' }, item)),
+            ...state.memberAssemblyRoles.map(item => Object.assign({ key: 'memberAssemblyRoles', type: 'Rôle d’assemblée' }, item)),
+            ...state.ministryAssignments.map(item => Object.assign({ key: 'ministryAssignments', type: 'Prédication' }, item))
+          ];
+          const assignmentHtml = assignmentItems.length ? assignmentItems.map(item => {
+            const role = roles.find(candidate => candidate.id === item.roleId);
+            return `<div class="item-row">
+              <div class="item-row-top">
+                <div>
+                  <div class="item-title">${esc(item.memberName || getMemberName(item.memberId, 'Membre'))} — ${esc(role ? role.label_fr : item.roleId)}</div>
+                  <div class="item-sub">${esc(item.type)}${item.adjointMemberName ? ' • Adjoint : ' + esc(item.adjointMemberName) : ''}</div>
+                </div>
+                <button class="btn btn-danger btn-sm" data-assignment-delete data-assignment-key="${esc(item.key)}" data-assignment-id="${esc(item.id)}">Retirer</button>
+              </div>
+            </div>`;
+          }).join('') : '<div class="empty-state"><strong>Aucune attribution</strong>Choisissez un membre et un rôle pour commencer.</div>';
+          openModal(
+            'Fonctions et attributions',
+            `<div class="form-grid cols-2">
+              <div class="form-group"><label for="asMember">Membre *</label><select id="asMember">${memberOptionsHtml('', '— Choisir un membre —')}</select></div>
+              <div class="form-group"><label for="asRole">Rôle / fonction *</label><select id="asRole"><option value="">— Choisir —</option>${roleOptions}</select></div>
+              <div class="form-group" id="asAdjointWrap" style="display:none;grid-column:1/-1;"><label for="asAdjoint">Adjoint *</label><select id="asAdjoint">${memberOptionsHtml('', '— Choisir l’adjoint —')}</select></div>
+            </div>
+            <button class="btn btn-primary btn-sm mb-3" id="asSave">Attribuer</button>
+            <h4 style="font-size:14px;margin:12px 0 8px;">Attributions actuelles</h4>
+            <div class="item-list">${assignmentHtml}</div>`,
+            '<button class="btn btn-secondary" id="asClose">Fermer</button>'
+          );
+          const roleSelect = document.getElementById('asRole');
+          const adjointWrap = document.getElementById('asAdjointWrap');
+          const adjointSelect = document.getElementById('asAdjoint');
+          const updateAdjoint = () => {
+            const role = roles.find(candidate => candidate.id === roleSelect.value);
+            const required = Boolean(role && role.category === 'assembly' && !role.is_adjoint);
+            adjointWrap.style.display = required ? '' : 'none';
+            adjointSelect.required = required;
+          };
+          roleSelect.addEventListener('change', updateAdjoint);
+          updateAdjoint();
+          document.getElementById('asClose').addEventListener('click', closeModal);
+          document.getElementById('asSave').addEventListener('click', () => {
+            const member = getMember(document.getElementById('asMember').value);
+            const role = roles.find(candidate => candidate.id === roleSelect.value);
+            if (!member || !role) {
+              toast('Choisissez un membre et un rôle.', 'error');
+              return;
+            }
+            const needsAdjoint = role.category === 'assembly' && !role.is_adjoint;
+            const adjoint = needsAdjoint ? getMember(adjointSelect.value) : null;
+            if (needsAdjoint && !adjoint) {
+              toast('Choisissez un adjoint pour ce rôle.', 'error');
+              return;
+            }
+            if (adjoint && adjoint.id === member.id) {
+              toast('Le membre et son adjoint doivent être différents.', 'error');
+              return;
+            }
+            const key = role.category === 'function' ? 'memberFunctions' : role.category === 'ministry' ? 'ministryAssignments' : role.category === 'assembly' ? 'memberAssemblyRoles' : null;
+            if (!key) {
+              toast('La catégorie de ce rôle est invalide.', 'error');
+              return;
+            }
+            if (state[key].some(item => item.memberId === member.id && item.roleId === role.id)) {
+              toast('Ce membre a déjà cette attribution.', 'error');
+              return;
+            }
+            const data = {
+              id: uid(key === 'memberFunctions' ? 'mf' : key === 'ministryAssignments' ? 'ms' : 'mar'),
+              memberId: member.id,
+              memberName: member.name || '',
+              roleId: role.id,
+              assignedBy: profile.id,
+              createdAt: new Date().toISOString()
+            };
+            if (key === 'memberAssemblyRoles') {
+              data.adjointMemberId = adjoint ? adjoint.id : null;
+              data.adjointMemberName = adjoint ? adjoint.name || '' : null;
+            }
+            state[key].unshift(data);
+            saveState();
+            closeModal();
+            renderMinistry();
+            toast('Attribution enregistrée.', 'success');
+          });
+          modalBody.querySelectorAll('[data-assignment-delete]').forEach(button => {
+            button.addEventListener('click', () => {
+              const key = button.dataset.assignmentKey;
+              const id = button.dataset.assignmentId;
+              confirmDialog('Retirer cette attribution ?', 'L’attribution sera retirée du membre.', () => {
+                state[key] = state[key].filter(item => item.id !== id);
+                saveState();
+                renderMinistry();
+                toast('Attribution retirée.', 'success');
+              }, 'Retirer');
+            });
+          });
+        } catch (error) {
+          openModal('Fonctions et attributions', `<p class="text-sm" style="color:var(--danger);">${esc(error.message || 'Chargement impossible.')}</p>`, '<button class="btn btn-secondary" id="asErrorClose">Fermer</button>');
+          document.getElementById('asErrorClose').addEventListener('click', closeModal);
+        }
+      }
+
       async function openRoleManagementModal() {
         const profile = currentSupabaseProfile();
         if (!profile || !window.SupabaseApp.canManageRoles()) {
@@ -2414,10 +2548,12 @@
             window.SupabaseApp.listProfiles()
           ]);
           const elevatedRoles = ['COBE_COORDINATOR', 'LOCAL_ADMIN', 'TECHNICAL_ADMIN'];
+          const accessRoleIds = ['PROCLAIMER', 'GROUP_OVERSEER', 'SERVICE_OVERSEER', 'SECRETARY', 'COBE', 'COBE_COORDINATOR', 'LOCAL_ADMIN', 'VCM_COORDINATOR', 'TECHNICAL_ADMIN'];
           const technical = window.SupabaseApp.canAssignElevatedRoles();
+          const assignableRoles = roles.filter(role => accessRoleIds.includes(role.id) && (technical ? role.id === 'COBE_COORDINATOR' : !elevatedRoles.includes(role.id)));
           const rows = profiles.map(item => {
-            const locked = item.id === profile.id || (!technical && elevatedRoles.includes(item.role_id));
-            const options = roles.map(role => {
+            const locked = item.id === profile.id || item.role_id === 'TECHNICAL_ADMIN' || (!technical && elevatedRoles.includes(item.role_id));
+            const options = assignableRoles.map(role => {
               const disabled = locked || (!technical && elevatedRoles.includes(role.id));
               return `<option value="${esc(role.id)}" ${item.role_id === role.id ? 'selected' : ''} ${disabled ? 'disabled' : ''}>${esc(role.label_fr)}</option>`;
             }).join('');
@@ -2430,7 +2566,7 @@
           }).join('');
           openModal(
             'Attribution des rôles',
-            `<p class="text-sm text-muted mb-3">Seuls les comptes non privilégiés peuvent être gérés par le coordinateur COBE. Les rôles COBE_COORDINATOR, LOCAL_ADMIN et TECHNICAL_ADMIN sont réservés à l’administrateur technique.</p>
+            `<p class="text-sm text-muted mb-3">L’administrateur technique n’appartient à aucune assemblée et attribue uniquement les coordinateurs COBE. Le coordinateur COBE attribue les autres rôles d’accès dans sa congrégation ; les fonctions, adjoints et attributions de prédication se gèrent dans le gestionnaire dédié.</p>
              <div class="table-wrap"><table><thead><tr><th>Membre</th><th>Rôle actuel</th><th>Nouveau rôle</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="4">Aucun compte visible.</td></tr>'}</tbody></table></div>`,
             '<button class="btn btn-secondary" id="roleClose">Fermer</button>'
           );
@@ -2480,7 +2616,7 @@
         const pendingTasks = state.elderTasks.filter(t => t.status !== 'Terminé').length;
         const terrInProgress = state.territories.filter(t => t.status === 'En cours' || t.status === 'Attribué').length;
         const acc = computeAccountsBalance();
-        const eldersCount = state.members.filter(m => m.role === 'Ancien').length;
+        const eldersCount = state.members.filter(member => member.role === 'Ancien' || state.memberFunctions.some(assignment => assignment.memberId === member.id && assignment.roleId === 'ANCIEN')).length;
 
         el.innerHTML = `
           <div class="hero-card">
