@@ -21,7 +21,7 @@ Exécuter ces scénarios sur un projet Supabase de test avec deux congrégations
 - Le coordinateur COBE gère les fonctions, les rôles avec adjoints et les attributions de prédication de sa congrégation, sans accès à une autre congrégation.
 - Le coordinateur COBE ne lit pas les données d’une autre congrégation et ne modifie pas un compte privilégié.
 - L’administrateur local gère les profils et les données principales de sa congrégation.
-- L’administrateur technique gère les utilisateurs et attribue uniquement les coordinateurs COBE, sans congrégation, groupe ou fiche membre d’assemblée.
+- L’administrateur technique gère les utilisateurs, les assemblées de la plateforme et l’attribution des coordinateurs COBE, sans congrégation, groupe ou fiche membre d’assemblée.
 
 ## Intégrité
 
@@ -38,6 +38,9 @@ Exécuter ces scénarios sur un projet Supabase de test avec deux congrégations
 - Un proclamateur ne lit que son territoire assigné ; un responsable de service peut attribuer un territoire à un membre de sa congrégation.
 - Un administrateur technique ne peut pas avoir `congregation_id` ou `group_id` non nul, ni être lié à une fiche `members`.
 - Un administrateur technique ne peut pas attribuer un autre rôle d’accès que `COBE_COORDINATOR` via `profiles.role_id`.
+- Un administrateur technique peut créer, modifier ou suspendre une assemblée via `congregations`, mais ne peut pas la supprimer via l’API.
+- Un membre ne peut avoir qu’une fonction dans `member_functions` et qu’une attribution de prédication dans `ministry_assignments`.
+- Un membre peut avoir plusieurs rôles dans `member_assembly_roles`, chacun avec son adjoint lorsqu’il s’agit d’un rôle principal.
 - Un coordinateur COBE ne peut pas attribuer `COBE_COORDINATOR`, `LOCAL_ADMIN` ou `TECHNICAL_ADMIN`, mais peut gérer les attributions de sa propre congrégation.
 - Les nouvelles fonctions, rôles d’assemblée et attributions de prédication ne peuvent pas être placés dans `profiles.role_id` ; ils utilisent leurs tables dédiées.
 - Une attribution de rôle d’assemblée principal sans adjoint, avec un adjoint d’une autre congrégation ou avec le même membre comme adjoint est refusée.

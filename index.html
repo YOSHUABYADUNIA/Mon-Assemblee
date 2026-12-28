@@ -2043,6 +2043,7 @@
         const canManageRoles = Boolean(window.SupabaseApp && window.SupabaseApp.canManageRoles && window.SupabaseApp.canManageRoles());
         const canPublish = canPublishAssembly();
         const canManageAssignments = Boolean(window.SupabaseApp && window.SupabaseApp.canManageAssignments && window.SupabaseApp.canManageAssignments());
+        const canManageCongregations = Boolean(window.SupabaseApp && window.SupabaseApp.canManageCongregations && window.SupabaseApp.canManageCongregations());
         const publications = (state.assemblyPublications || []).slice().sort((a, b) => String(b.publishedAt || '').localeCompare(String(a.publishedAt || '')));
         const requests = (state.assemblyRequests || []).slice().sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
         const myTerritories = member ? state.territories.filter(territory => territory.memberId === member.id) : [];
@@ -2195,6 +2196,16 @@
             <div class="item-list">${requestHtml}</div>
           </div>
 
+          ${canManageCongregations ? `<div class="card mb-3">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">Assemblées de la plateforme</h3>
+                <p class="card-desc">Enregistrez et modifiez les assemblées sans appartenir à l’une d’elles.</p>
+              </div>
+              <button class="btn btn-primary btn-sm" id="btnManageCongregations">Gérer les assemblées</button>
+            </div>
+          </div>` : ''}
+
           ${canManageAssignments ? `<div class="card mb-3">
             <div class="card-header">
               <div>
@@ -2242,6 +2253,8 @@
         if (publishButton) publishButton.addEventListener('click', openAssemblyPublicationModal);
         const requestButton = document.getElementById('btnNewAssemblyRequest');
         if (requestButton) requestButton.addEventListener('click', openAssemblyRequestModal);
+        const congregationsButton = document.getElementById('btnManageCongregations');
+        if (congregationsButton) congregationsButton.addEventListener('click', openCongregationsModal);
         const assignmentsButton = document.getElementById('btnManageAssignments');
         if (assignmentsButton) assignmentsButton.addEventListener('click', openAssignmentManagerModal);
         const manageButton = document.getElementById('btnManageRoles');
@@ -2410,6 +2423,84 @@
         });
       }
 
+      async function openCongregationsModal() {
+        const profile = currentSupabaseProfile();
+        if (!profile || !window.SupabaseApp.canManageCongregations()) {
+          toast('Vous n’êtes pas autorisé à gérer les assemblées de la plateforme.', 'error');
+          return;
+        }
+        openModal('Assemblées de la plateforme', '<p>Chargement des assemblées…</p>', '<button class="btn btn-secondary" id="cgLoadingClose">Fermer</button>');
+        document.getElementById('cgLoadingClose').addEventListener('click', closeModal);
+        try {
+          const congregations = await window.SupabaseApp.listCongregations();
+          let editingId = null;
+          const listHtml = congregations.length ? congregations.map(item => `
+            <div class="item-row">
+              <div class="item-row-top">
+                <div>
+                  <div class="item-title">${esc(item.name)}</div>
+                  <div class="item-sub">${esc(item.code)} • ${esc(item.status === 'suspended' ? 'Suspendue' : 'Active')}</div>
+                </div>
+                <button class="btn btn-secondary btn-sm" data-edit-congregation="${esc(item.id)}">Modifier</button>
+              </div>
+            </div>
+          `).join('') : '<div class="empty-state"><strong>Aucune assemblée enregistrée</strong>Créez la première assemblée de la plateforme.</div>';
+          openModal(
+            'Assemblées de la plateforme',
+            `<div class="form-grid cols-2">
+              <div class="form-group"><label for="cgName">Nom *</label><input type="text" id="cgName" placeholder="Nom de l’assemblée" /></div>
+              <div class="form-group"><label for="cgCode">Code *</label><input type="text" id="cgCode" placeholder="Ex. MON-ASSEMBLEE" /></div>
+              <div class="form-group"><label for="cgStatus">Statut</label><select id="cgStatus"><option value="active">Active</option><option value="suspended">Suspendue</option></select></div>
+            </div>
+            <div class="flex gap-2 mb-3">
+              <button class="btn btn-primary btn-sm" id="cgSave">Enregistrer</button>
+              <button class="btn btn-secondary btn-sm" id="cgNew">Nouvelle assemblée</button>
+            </div>
+            <h4 style="font-size:14px;margin:12px 0 8px;">Assemblées enregistrées</h4>
+            <div class="item-list">${listHtml}</div>`,
+            '<button class="btn btn-secondary" id="cgClose">Fermer</button>'
+          );
+          document.getElementById('cgClose').addEventListener('click', closeModal);
+          document.getElementById('cgNew').addEventListener('click', () => {
+            editingId = null;
+            document.getElementById('cgName').value = '';
+            document.getElementById('cgCode').value = '';
+            document.getElementById('cgStatus').value = 'active';
+            document.getElementById('cgSave').textContent = 'Enregistrer';
+          });
+          modalBody.querySelectorAll('[data-edit-congregation]').forEach(button => {
+            button.addEventListener('click', () => {
+              const item = congregations.find(congregation => congregation.id === button.dataset.editCongregation);
+              if (!item) return;
+              editingId = item.id;
+              document.getElementById('cgName').value = item.name || '';
+              document.getElementById('cgCode').value = item.code || '';
+              document.getElementById('cgStatus').value = item.status || 'active';
+              document.getElementById('cgSave').textContent = 'Mettre à jour';
+            });
+          });
+          const saveButton = document.getElementById('cgSave');
+          saveButton.addEventListener('click', async () => {
+            saveButton.disabled = true;
+            try {
+              await window.SupabaseApp.saveCongregation(editingId, {
+                name: document.getElementById('cgName').value,
+                code: document.getElementById('cgCode').value,
+                status: document.getElementById('cgStatus').value
+              });
+              toast(editingId ? 'Assemblée mise à jour.' : 'Assemblée enregistrée.', 'success');
+              await openCongregationsModal();
+            } catch (error) {
+              toast(error.message || 'Impossible d’enregistrer l’assemblée.', 'error');
+              saveButton.disabled = false;
+            }
+          });
+        } catch (error) {
+          openModal('Assemblées de la plateforme', `<p class="text-sm" style="color:var(--danger);">${esc(error.message || 'Chargement impossible.')}</p>`, '<button class="btn btn-secondary" id="cgErrorClose">Fermer</button>');
+          document.getElementById('cgErrorClose').addEventListener('click', closeModal);
+        }
+      }
+
       async function openAssignmentManagerModal() {
         const profile = currentSupabaseProfile();
         if (!profile || !window.SupabaseApp.canManageAssignments()) {
@@ -2492,6 +2583,14 @@
             const key = role.category === 'function' ? 'memberFunctions' : role.category === 'ministry' ? 'ministryAssignments' : role.category === 'assembly' ? 'memberAssemblyRoles' : null;
             if (!key) {
               toast('La catégorie de ce rôle est invalide.', 'error');
+              return;
+            }
+            if (key === 'memberFunctions' && state.memberFunctions.some(item => item.memberId === member.id)) {
+              toast('Ce membre a déjà une fonction. Retirez-la avant d’en attribuer une autre.', 'error');
+              return;
+            }
+            if (key === 'ministryAssignments' && state.ministryAssignments.some(item => item.memberId === member.id)) {
+              toast('Ce membre a déjà une attribution de prédication. Retirez-la avant d’en attribuer une autre.', 'error');
               return;
             }
             if (state[key].some(item => item.memberId === member.id && item.roleId === role.id)) {

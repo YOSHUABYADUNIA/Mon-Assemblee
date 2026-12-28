@@ -432,6 +432,10 @@
     return Boolean(profile && congregationId && (profile.role_id === 'COBE_COORDINATOR' || profile.role_id === 'LOCAL_ADMIN'));
   }
 
+  function canManageCongregations() {
+    return Boolean(profile && (platformAdmin || profile.role_id === 'TECHNICAL_ADMIN'));
+  }
+
   function canManageRoles() {
     return Boolean(profile && (platformAdmin || profile.role_id === 'COBE_COORDINATOR' || profile.role_id === 'TECHNICAL_ADMIN'));
   }
@@ -732,6 +736,29 @@
     return data || [];
   }
 
+  async function listCongregations() {
+    if (!canManageCongregations()) throw new Error('Vous n’êtes pas autorisé à gérer les assemblées.');
+    const { data, error } = await client.from('congregations').select('id, name, code, status, created_at').order('name');
+    if (error) throw error;
+    return data || [];
+  }
+
+  async function saveCongregation(id, values) {
+    if (!canManageCongregations()) throw new Error('Vous n’êtes pas autorisé à gérer les assemblées.');
+    const payload = {
+      name: String(values.name || '').trim(),
+      code: String(values.code || '').trim().toUpperCase(),
+      status: values.status === 'suspended' ? 'suspended' : 'active'
+    };
+    if (!payload.name || !payload.code) throw new Error('Le nom et le code de l’assemblée sont obligatoires.');
+    const response = id
+      ? await client.from('congregations').update(payload).eq('id', id).select()
+      : await client.from('congregations').insert(payload).select();
+    if (response.error) throw response.error;
+    if (!response.data || !response.data.length) throw new Error('Assemblée introuvable ou enregistrement refusé.');
+    return response.data[0];
+  }
+
   async function updateOwnProfile(changes) {
     if (!profile) throw new Error('Aucun profil connecté.');
     const values = {};
@@ -802,9 +829,12 @@
     canManageMembers,
     canPublishAssemblyContent,
     canManageAssignments,
+    canManageCongregations,
     applyRoleVisibility,
     listRoles,
     listProfiles,
+    listCongregations,
+    saveCongregation,
     updateOwnProfile,
     assignRole,
     enabled: true
