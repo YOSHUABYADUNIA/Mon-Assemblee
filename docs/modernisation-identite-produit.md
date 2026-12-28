@@ -221,3 +221,35 @@ Branche : `modernisation/historique-attributions-vcm`.
 - Vérifier le calendrier sur des mois de 28, 29, 30 et 31 jours, les changements d’année, l’ajout depuis une date et la modification des programmes.
 - Vérifier les programmes historiques sans date, l’affichage Android et le thème sombre.
 - Les validations automatisées doivent réussir ; une vérification visuelle sur Android reste nécessaire avant fusion.
+
+## 10. Passage à une application Android native avec Capacitor
+
+### Audit de l'installation web/PWA
+
+- Le projet disposait déjà d'un manifeste, d'un service worker et d'un bouton utilisant `beforeinstallprompt`.
+- Le bouton ne proposait aucune instruction de secours lorsque le navigateur ne déclenchait pas `beforeinstallprompt`.
+- La détection d'une application déjà installée était absente.
+- Le manifeste et le service worker ne généraient pas, à eux seuls, de paquet Android natif.
+
+### Fondation Android ajoutée
+
+- Capacitor 9 enveloppe les ressources web compilées localement dans une application Android installable.
+- L'interface existante reste la source de vérité ; aucun remplacement des écrans, du modèle de données ou de Supabase.
+- Pont natif préparé pour la barre d'état et l'écran de démarrage Android.
+- Les ressources web sont copiées dans `www/` et synchronisées dans le projet Android généré au build.
+- Le workflow GitHub Actions produit un APK debug téléchargeable comme artefact.
+- La PWA demeure disponible sur le web ; son service worker ne s'enregistre pas dans l'APK natif.
+
+### Installation et limites
+
+Le bouton PWA détecte maintenant le mode installé, traite l'événement d'installation et affiche des instructions adaptées sur Android/iOS lorsque le navigateur ne propose pas de dialogue automatique. L'installation native Android se fait à partir de l'APK généré par GitHub Actions, et non depuis le bouton PWA.
+
+L'APK debug n'est pas une version Play Store signée. La publication publique exige une clé de signature Android privée, des tests sur appareils réels, une politique de confidentialité et les déclarations Google Play appropriées. Les données locales existantes et les modules non synchronisés ne deviennent pas automatiquement multi-appareils par le seul passage à Capacitor.
+
+### Contrôles avant diffusion
+
+- Générer et installer l'APK sur Android 8+ ; tester connexion, inscription, MFA, navigation, formulaires, clavier et liens externes.
+- Vérifier que Supabase Auth conserve la session après fermeture/réouverture et que RLS continue d'isoler les assemblées.
+- Vérifier les fonctions hors ligne ; ne pas présenter les opérations Supabase comme disponibles sans réseau.
+- Contrôler la barre d'état, l'écran de démarrage, le bouton Retour Android et les tailles d'écran.
+- Produire ensuite un APK/AAB release signé via secrets dédiés, après validation fonctionnelle.
