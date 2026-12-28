@@ -134,6 +134,18 @@ Une indication accessible de l'état de la connexion Internet est désormais aff
 
 Cette indication décrit uniquement l'état réseau du navigateur. Elle ne prétend pas que les données sont synchronisées avec Supabase : la synchronisation doit être vérifiée séparément.
 
+### Deuxième amélioration UX — authentification et transparence hors ligne
+
+L'écran d'authentification fournit maintenant un retour d'état plus clair :
+- les boutons de connexion et de création de compte passent en état occupé pendant la requête ;
+- les soumissions répétées sont bloquées tant que la requête est en cours ;
+- les erreurs réseau inattendues sont affichées sans laisser l'utilisateur sans retour ;
+- les messages sont annoncés aux technologies d'assistance via les attributs ARIA.
+
+Le pied de navigation latéral ne revendique plus un fonctionnement « 100 % hors ligne ». Il indique désormais que les données locales sont disponibles. Cette formulation est volontairement plus prudente : plusieurs opérations restent dépendantes de Supabase et les modules locaux ne sont pas tous synchronisés.
+
+Aucune table, migration, donnée Supabase, clé ou donnée de stockage local n'a été modifiée.
+
 ### Validation restant à effectuer
 
 Le workflow doit s'exécuter sur la Pull Request. Il faut ensuite vérifier le rendu réel sur Vercel Preview et Android, notamment l'installation PWA, l'écran de connexion, le mode sombre et les parcours des différents rôles. Aucun test visuel sur appareil ni test de bout en bout connecté à Supabase n'est déclaré comme réalisé à ce stade.
