@@ -2,7 +2,7 @@
    Stratégie : réseau d'abord, cache en secours.
    Fonctionne hors ligne une fois la première visite effectuée. */
 
-const CACHE_NAME = 'assemblee-locale-v1.5.0';
+const CACHE_NAME = 'mon-assemblee-premium-v2.0.0';
 const APP_SHELL = [
   './',
   './index.html',
