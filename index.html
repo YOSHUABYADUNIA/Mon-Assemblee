@@ -3546,7 +3546,10 @@
         `;
       }
 
-      function openPublicTalkModal(weekend) {
+      function openPublicTalkModal(weekend, selectedDate) {
+        const dateParts = selectedDate && /^\d{4}-\d{2}-\d{2}$/.test(selectedDate) ? selectedDate.split('-').map(Number) : null;
+        if (dateParts) { publicTalkYear = dateParts[0]; publicTalkMonth = dateParts[1]; }
+        const initialWeekendFromDate = dateParts ? Math.min(5, Math.max(1, Math.ceil(dateParts[2] / 7))) : 1;
         const existing = weekend ? state.publicTalkPrograms.find(record =>
           Number(record.year) === publicTalkYear &&
           Number(record.month) === publicTalkMonth &&
@@ -3554,7 +3557,7 @@
         ) : null;
         const initialYear = existing ? Number(existing.year) : publicTalkYear;
         const initialMonth = existing ? Number(existing.month) : publicTalkMonth;
-        const initialWeekend = existing ? Number(existing.weekend) : (weekend || 1);
+        const initialWeekend = existing ? Number(existing.weekend) : (weekend || initialWeekendFromDate);
         openModal(
           existing ? 'Modifier le programme du week-end' : 'Ajouter un discours public',
           `
@@ -3562,7 +3565,7 @@
             <div class="form-group"><label for="ptYear">Année *</label><input type="number" id="ptYear" min="2000" max="2100" step="1" value="${initialYear}" /></div>
             <div class="form-group"><label for="ptMonth">Mois *</label><select id="ptMonth">${MONTH_NAMES.map((name, index) => `<option value="${index + 1}" ${index + 1 === initialMonth ? 'selected' : ''}>${name}</option>`).join('')}</select></div>
             <div class="form-group"><label for="ptWeekend">Week-end *</label><select id="ptWeekend">${[1, 2, 3, 4, 5].map(number => `<option value="${number}" ${number === initialWeekend ? 'selected' : ''}>Week-end ${number}</option>`).join('')}</select></div>
-            <div class="form-group"><label for="ptDate">Date</label><input type="date" id="ptDate" value="${existing && existing.date ? esc(existing.date) : ''}" /></div>
+            <div class="form-group"><label for="ptDate">Date</label><input type="date" id="ptDate" value="${existing && existing.date ? esc(existing.date) : (selectedDate || '')}" /></div>
             <div class="form-group"><label for="ptNumber">Numéro du discours *</label><input type="text" id="ptNumber" placeholder="Ex. 14" value="${existing ? esc(existing.talkNumber) : ''}" /></div>
             <div class="form-group"><label for="ptTitle">Discours public *</label><input type="text" id="ptTitle" placeholder="Ex. Le but de la vie" value="${existing ? esc(existing.talkTitle) : ''}" /></div>
             <div class="form-group"><label for="ptSpeaker">Orateur</label><select id="ptSpeaker">${memberOptionsHtml(existing ? existing.speakerId : '', '— Choisir un orateur —')}</select></div>
@@ -3624,38 +3627,30 @@
       function bindPublicTalkEvents(el) {
         const btnAddPublicTalk = document.getElementById('btnAddPublicTalk');
         if (btnAddPublicTalk) btnAddPublicTalk.addEventListener('click', () => openPublicTalkModal());
-        const yearFilter = document.getElementById('publicTalkYearFilter');
-        if (yearFilter) yearFilter.addEventListener('change', () => {
-          const year = Number(yearFilter.value);
-          if (!Number.isInteger(year) || year < 2000 || year > 2100) {
-            toast('Saisissez une année valide.', 'error');
-            yearFilter.value = publicTalkYear;
-            return;
-          }
-          publicTalkYear = year;
-          renderCoord();
-        });
-        const monthFilter = document.getElementById('publicTalkMonthFilter');
-        if (monthFilter) monthFilter.addEventListener('change', () => {
-          publicTalkMonth = Number(monthFilter.value);
-          renderCoord();
-        });
-        el.querySelectorAll('[data-public-talk-weekend]').forEach(button => {
-          button.addEventListener('click', () => openPublicTalkModal(Number(button.dataset.publicTalkWeekend)));
-        });
-        el.querySelectorAll('[data-del-public-talk]').forEach(button => {
-          button.addEventListener('click', () => {
-            const record = state.publicTalkPrograms.find(item => item.id === button.dataset.delPublicTalk);
-            if (!record) return;
-            const monthName = MONTH_NAMES[Number(record.month) - 1] || record.month;
-            confirmDialog('Supprimer ce programme ?', `Supprimer le programme de ${monthName} ${record.year}, week-end ${record.weekend} ?`, () => {
-              state.publicTalkPrograms = state.publicTalkPrograms.filter(item => item.id !== record.id);
-              saveState(); renderCoord(); toast('Programme supprimé.');
-            });
+        const previous = document.getElementById('publicTalkPrevMonth');
+        const next = document.getElementById('publicTalkNextMonth');
+        if (previous) previous.addEventListener('click', () => { publicTalkMonth--; if (publicTalkMonth < 1) { publicTalkMonth=12; publicTalkYear--; } renderCoord(); });
+        if (next) next.addEventListener('click', () => { publicTalkMonth++; if (publicTalkMonth > 12) { publicTalkMonth=1; publicTalkYear++; } renderCoord(); });
+        el.querySelectorAll('[data-public-talk-date]').forEach(button => button.addEventListener('click', () => {
+          const date = button.dataset.publicTalkDate, day = Number(date.slice(8,10));
+          openPublicTalkModal(Math.min(5, Math.max(1, Math.ceil(day / 7))), date);
+        }));
+        el.querySelectorAll('[data-public-talk-edit]').forEach(button => button.addEventListener('click', () => {
+          const record = state.publicTalkPrograms.find(item => item.id === button.dataset.publicTalkEdit);
+          if (!record) return;
+          publicTalkYear = Number(record.year); publicTalkMonth = Number(record.month);
+          openPublicTalkModal(Number(record.weekend));
+        }));
+        el.querySelectorAll('[data-del-public-talk]').forEach(button => button.addEventListener('click', () => {
+          const record = state.publicTalkPrograms.find(item => item.id === button.dataset.delPublicTalk);
+          if (!record) return;
+          const monthName = MONTH_NAMES[Number(record.month) - 1] || record.month;
+          confirmDialog('Supprimer ce programme ?', `Supprimer le programme de ${monthName} ${record.year}, week-end ${record.weekend} ?`, () => {
+            state.publicTalkPrograms = state.publicTalkPrograms.filter(item => item.id !== record.id);
+            saveState(); renderCoord(); toast('Programme supprimé.');
           });
-        });
+        }));
       }
-
       function renderCoord() {
         const el = document.getElementById('page-coord');
         const pendingTasks = state.elderTasks.filter(t => t.status !== 'Terminé').length;
