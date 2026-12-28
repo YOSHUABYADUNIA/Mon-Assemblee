@@ -121,7 +121,7 @@ La première tranche de code a été appliquée sur la branche `modernisation/id
 - Nouvelle couche visuelle premium : bleu nuit, accent champagne, surfaces plus douces, cartes et navigation affinées, focus clavier visible.
 - Création de deux icônes SVG originales, standard et maskable.
 - Mise à jour du manifeste PWA et de la couleur de thème.
-- Versionnement du cache service worker et limitation du nettoyage aux caches de cette application, afin d'éviter la suppression des caches d'autres applications hébergées sur le même domaine.
+- Versionnement du cache service worker et limitation du nettoyage, de la lecture et de l'écriture du cache au périmètre de cette application, afin d'éviter d'interférer avec d'autres applications hébergées sur le même domaine.
 - Ajout d'un workflow GitHub Actions de validation du JavaScript, du build statique avec configuration Supabase fictive et des ressources PWA générées.
 
 ### Validation restant à effectuer
