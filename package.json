@@ -9,11 +9,11 @@
     "cap:sync:android": "npx cap sync android"
   },
   "dependencies": {
-    "@capacitor/android": "9.2.1",
-    "@capacitor/core": "9.2.1",
-    "@capacitor/splash-screen": "9.0.3",
-    "@capacitor/status-bar": "9.0.2",
-    "@capacitor/cli": "9.2.1",
+    "@capacitor/android": "8.7.2",
+    "@capacitor/core": "8.7.2",
+    "@capacitor/splash-screen": "8.0.3",
+    "@capacitor/status-bar": "8.0.4",
+    "@capacitor/cli": "8.7.2",
     "esbuild": "0.28.2"
   }
 }
