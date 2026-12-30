@@ -6,8 +6,10 @@ Exécuter ces scénarios sur un projet Supabase de test avec deux congrégations
 
 - Le premier compte avec le code `setup_secrets` crée la congrégation et reçoit `LOCAL_ADMIN`.
 - Un compte suivant avec le code de congrégation reçoit `PROCLAIMER`.
-- Un code de congrégation inconnu ou absent laisse le profil `pending`.
-- Un utilisateur ne peut pas choisir `LOCAL_ADMIN`, `TECHNICAL_ADMIN` ou une autre congrégation dans les métadonnées de son compte.
+- Sans code, un nom correspondant à une seule assemblée active, sans tenir compte de la casse, reçoit `PROCLAIMER` et est actif.
+- Un nom absent, inconnu ou correspondant à plusieurs assemblées actives laisse le profil `pending`.
+- Un code de congrégation inconnu ne déclenche pas le rattachement par nom.
+- Un utilisateur ne peut pas choisir `LOCAL_ADMIN`, `TECHNICAL_ADMIN` ou un autre rôle élevé dans les métadonnées de son compte.
 
 ## Isolation et rôles
 
