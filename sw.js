@@ -2,7 +2,7 @@
    Réseau prioritaire, cache de secours pour l'app shell.
    Le cache est limité à cette application et versionné à chaque release. */
 
-const CACHE_NAME = 'mon-assemblee-premium-v2.1.0';
+const CACHE_NAME = 'mon-assemblee-premium-v2.2.0';
 const LEGACY_CACHE_NAME = 'assemblee-locale-v1.5.0';
 const APP_SCOPE = new URL('./', self.location.href).pathname;
 const APP_SHELL = [
