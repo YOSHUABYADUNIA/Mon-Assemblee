@@ -114,7 +114,8 @@
           <label class="supabase-auth-field">Nom complet<input class="supabase-auth-field" type="text" id="supabaseSignupName" autocomplete="name" maxlength="120" required /></label>
           <label class="supabase-auth-field">E-mail<input class="supabase-auth-field" type="email" id="supabaseSignupEmail" autocomplete="email" inputmode="email" required /></label>
           <label class="supabase-auth-field">Mot de passe<input class="supabase-auth-field" type="password" id="supabaseSignupPassword" autocomplete="new-password" minlength="8" required /></label>
-          <p class="supabase-auth-hint">Après confirmation de votre adresse e-mail, votre demande sera transmise à l’administrateur de l’assemblée pour validation et attribution de vos accès.</p>
+          <label class="supabase-auth-field">Nom de l’assemblée<input class="supabase-auth-field" type="text" id="supabaseSignupCongregationName" autocomplete="organization" required /></label>
+          <p class="supabase-auth-hint">Saisissez le nom exact de votre assemblée. Si une seule assemblée active correspond, votre compte sera rattaché automatiquement.</p>
           <div class="supabase-auth-actions"><button class="btn btn-primary" id="supabaseSignupBtn" type="button">Créer mon compte</button></div>
         </div>
         <div id="supabaseMfaPanel" style="display:none">
@@ -234,6 +235,7 @@
     const fullName = byId('supabaseSignupName').value.trim();
     const email = byId('supabaseSignupEmail').value.trim().toLowerCase();
     const password = byId('supabaseSignupPassword').value;
+    const congregationName = byId('supabaseSignupCongregationName').value.trim();
     if (!fullName || fullName.length > 120) {
       setMessage('Saisissez un nom complet valide (120 caractères maximum).', true);
       byId('supabaseSignupName').focus();
@@ -249,6 +251,11 @@
       byId('supabaseSignupPassword').focus();
       return;
     }
+    if (!congregationName) {
+      setMessage('Saisissez le nom de votre assemblée.', true);
+      byId('supabaseSignupCongregationName').focus();
+      return;
+    }
     setAuthButtonBusy('supabaseSignupBtn', true, 'Création du compte…');
     setMessage('Création du compte…', false);
     try {
@@ -258,7 +265,8 @@
         options: {
           emailRedirectTo: window.location.origin,
           data: {
-            full_name: fullName
+            full_name: fullName,
+            congregation_name: congregationName
           }
         }
       });
@@ -282,7 +290,7 @@
         return;
       }
       if (data.session) await handleSession(data.session);
-      else setMessage('Compte créé. Consultez votre e-mail pour confirmer votre adresse. Après confirmation, un administrateur validera votre demande et attribuera vos accès.', false);
+      else setMessage('Compte créé. Consultez votre e-mail pour confirmer votre adresse, puis connectez-vous. Si le nom de l’assemblée ne correspond pas à une assemblée active unique, un administrateur devra valider votre demande.', false);
     } catch (error) {
       setMessage(error.message || 'Création du compte impossible. Vérifiez votre réseau puis réessayez.', true);
     } finally {

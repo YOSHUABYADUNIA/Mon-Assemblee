@@ -24,11 +24,11 @@ Le PWA synchronise **membres**, **rapports mensuels**, **tâches**, **programmes
 
 1. Dans le SQL Editor Supabase, récupérer le code aléatoire de `setup_secrets` avec un accès administrateur. Ce code est à usage unique et ne doit pas être commité.
 2. Créer le premier compte depuis le PWA avec ce code, le nom de l’assemblée et son code. Le trigger Auth crée la congrégation et attribue `LOCAL_ADMIN` au premier profil.
-3. Les comptes suivants utilisent le code de l’assemblée et commencent avec le rôle `PROCLAIMER`.
+3. Les comptes suivants peuvent utiliser le code de l’assemblée ou, sans code, indiquer le nom exact de leur assemblée. Si une seule assemblée active correspond au nom, sans tenir compte de la casse, le trigger leur attribue `PROCLAIMER` et les active. Sans correspondance ou en cas de doublon, le profil reste `pending`.
 4. L’administrateur technique n’appartient à aucune congrégation et ne peut attribuer que `COBE_COORDINATOR`. Le coordinateur COBE attribue les autres rôles d’accès dans sa congrégation et gère les fonctions, les rôles avec adjoints et les attributions de prédication. Aucun utilisateur ne peut modifier son propre rôle depuis l’interface.
 5. La 2FA TOTP reste disponible dans le PWA, mais n’est plus obligatoire pour les rôles nommés depuis la migration `2026-12-26_disable_mfa.sql`.
 
-Le trigger ne permet pas à un utilisateur de choisir son rôle ou sa congrégation par les métadonnées de son compte.
+Le trigger ne permet pas à un utilisateur de choisir un rôle élevé. Le rattachement par nom est limité à une correspondance unique avec une assemblée active.
 
 ## Confirmation e-mail et Vercel
 
