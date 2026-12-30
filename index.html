@@ -2387,10 +2387,13 @@
           ${canManageCongregations ? `<div class="card mb-3">
             <div class="card-header">
               <div>
-                <h3 class="card-title">Assemblées de la plateforme</h3>
-                <p class="card-desc">Enregistrez et modifiez les assemblées sans appartenir à l’une d’elles.</p>
+                <h3 class="card-title">Administration technique</h3>
+                <p class="card-desc">Créez des assemblées locales et rattachez les nouveaux comptes après vérification.</p>
               </div>
+            </div>
+            <div class="flex gap-2" style="flex-wrap:wrap;">
               <button class="btn btn-primary btn-sm" id="btnManageCongregations">Gérer les assemblées</button>
+              <button class="btn btn-secondary btn-sm" id="btnManagePendingMembers">Rattacher les nouveaux membres</button>
             </div>
           </div>` : ''}
 
@@ -2443,6 +2446,8 @@
         if (requestButton) requestButton.addEventListener('click', openAssemblyRequestModal);
         const congregationsButton = document.getElementById('btnManageCongregations');
         if (congregationsButton) congregationsButton.addEventListener('click', openCongregationsModal);
+        const pendingMembersButton = document.getElementById('btnManagePendingMembers');
+        if (pendingMembersButton) pendingMembersButton.addEventListener('click', openPendingMembersModal);
         const assignmentsButton = document.getElementById('btnManageAssignments');
         if (assignmentsButton) assignmentsButton.addEventListener('click', openAssignmentManagerModal);
         const manageButton = document.getElementById('btnManageRoles');
@@ -2689,6 +2694,44 @@
         }
       }
 
+      async function openPendingMembersModal() {
+        const profile = currentSupabaseProfile();
+        if (!profile || !window.SupabaseApp || !window.SupabaseApp.canManageCongregations()) {
+          toast('Accès réservé aux administrateurs techniques.', 'error');
+          return;
+        }
+        openModal('Nouveaux comptes en attente', '<p>Chargement des comptes…</p>', '<button class="btn btn-secondary" id="pmCloseLoading">Fermer</button>');
+        document.getElementById('pmCloseLoading').addEventListener('click', closeModal);
+        try {
+          const results = await Promise.all([window.SupabaseApp.listPendingProfiles(), window.SupabaseApp.listCongregations()]);
+          const pendingProfiles = results[0];
+          const activeCongregations = results[1].filter(item => item.status === 'active');
+          const listHtml = pendingProfiles.length ? pendingProfiles.map(item => {
+            const options = activeCongregations.map(cg => '<option value="' + esc(cg.id) + '">' + esc(cg.name) + ' (' + esc(cg.code) + ')</option>').join('');
+            return '<div class="item-row"><div class="item-title">' + esc(item.full_name || 'Nom non renseigné') + '</div><div class="item-sub">' + esc(item.email || '') + '</div><div class="form-grid cols-2" style="margin-top:8px;align-items:end;"><div class="form-group"><label for="pmCongregation-' + esc(item.id) + '">Assemblée locale</label><select id="pmCongregation-' + esc(item.id) + '"><option value="">Choisir une assemblée</option>' + options + '</select></div><button class="btn btn-primary btn-sm" data-assign-pending="' + esc(item.id) + '" ' + (activeCongregations.length ? '' : 'disabled') + '>Ajouter comme proclamateur</button></div></div>';
+          }).join('') : '<div class="empty-state"><strong>Aucun compte en attente</strong>Les nouvelles demandes apparaîtront ici après leur inscription.</div>';
+          openModal('Nouveaux comptes en attente', '<p class="text-sm text-muted">Vérifiez l’identité et l’assemblée de chaque demande avant de l’activer. Le compte sera rattaché comme proclamateur ; aucun rôle de responsable ne sera attribué automatiquement.</p><div class="item-list">' + listHtml + '</div>', '<button class="btn btn-secondary" id="pmClose">Fermer</button>');
+          document.getElementById('pmClose').addEventListener('click', closeModal);
+          modalBody.querySelectorAll('[data-assign-pending]').forEach(button => {
+            button.addEventListener('click', async () => {
+              const select = document.getElementById('pmCongregation-' + button.dataset.assignPending);
+              if (!select || !select.value) { toast('Choisissez une assemblée locale.', 'error'); return; }
+              button.disabled = true;
+              try {
+                await window.SupabaseApp.assignPendingProfile(button.dataset.assignPending, select.value);
+                toast('Compte ajouté à l’assemblée comme proclamateur.', 'success');
+                await openPendingMembersModal();
+              } catch (error) {
+                toast(error.message || 'Impossible de rattacher ce compte.', 'error');
+                button.disabled = false;
+              }
+            });
+          });
+        } catch (error) {
+          openModal('Nouveaux comptes en attente', '<p class="text-sm" style="color:var(--danger);">' + esc(error.message || 'Chargement impossible.') + '</p>', '<button class="btn btn-secondary" id="pmErrorClose">Fermer</button>');
+          document.getElementById('pmErrorClose').addEventListener('click', closeModal);
+        }
+      }
       async function openAssignmentManagerModal() {
         const profile = currentSupabaseProfile();
         if (!profile || !window.SupabaseApp.canManageAssignments()) {
