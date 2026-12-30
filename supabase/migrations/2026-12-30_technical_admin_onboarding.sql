@@ -48,7 +48,13 @@ create or replace function public.can_manage_profile(target_profile_id uuid)
 returns boolean language sql stable security definer set search_path = '' as $$
   select target_profile_id = auth.uid()
     or public.is_platform_admin()
-    or private.is_technical_admin()
+    or exists (
+      select 1 from public.profiles pending
+      where pending.id = target_profile_id
+        and pending.status = 'pending'
+        and pending.congregation_id is null
+        and private.is_technical_admin()
+    )
     or exists (
       select 1 from public.profiles target
       where target.id = target_profile_id
@@ -71,13 +77,7 @@ begin
   end if;
 
   if tg_op = 'UPDATE' then
-    if private.is_technical_admin()
-      and (
-        new.congregation_id is distinct from old.congregation_id
-        or new.role_id is distinct from old.role_id
-        or new.group_id is distinct from old.group_id
-        or new.status is distinct from old.status
-      ) then
+    if private.is_technical_admin() and old.id <> auth.uid() then
       if old.status <> 'pending'
         or old.congregation_id is not null
         or new.status <> 'active'
@@ -89,6 +89,14 @@ begin
         or new.phone is distinct from old.phone then
         raise exception 'L’administrateur technique peut uniquement rattacher un compte en attente comme proclamateur';
       end if;
+    elsif private.is_technical_admin() and old.id = auth.uid()
+      and (
+        new.congregation_id is distinct from old.congregation_id
+        or new.role_id is distinct from old.role_id
+        or new.group_id is distinct from old.group_id
+        or new.status is distinct from old.status
+      ) then
+      raise exception 'Un administrateur technique ne peut pas modifier son propre rôle ou rattachement';
     elsif (
       new.congregation_id is distinct from old.congregation_id
       or new.role_id is distinct from old.role_id
