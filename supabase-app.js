@@ -822,6 +822,32 @@
     return response.data[0];
   }
 
+  async function listPendingProfiles() {
+    if (!canManageCongregations()) throw new Error('Accès réservé aux administrateurs techniques.');
+    const { data, error } = await client.from('profiles')
+      .select('id, full_name, email, status, created_at')
+      .eq('status', 'pending')
+      .is('congregation_id', null)
+      .order('created_at', { ascending: true });
+    if (error) throw error;
+    return data || [];
+  }
+
+  async function assignPendingProfile(profileId, congregationIdValue) {
+    if (!canManageCongregations()) throw new Error('Accès réservé aux administrateurs techniques.');
+    if (!profileId || !congregationIdValue) throw new Error('Sélectionnez un compte et une assemblée.');
+    const { data, error } = await client.from('profiles')
+      .update({ congregation_id: congregationIdValue, role_id: 'PROCLAIMER', status: 'active', group_id: null })
+      .eq('id', profileId)
+      .eq('status', 'pending')
+      .is('congregation_id', null)
+      .select('id, full_name, email, congregation_id, role_id, status')
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) throw new Error('Compte introuvable, déjà traité ou modification refusée.');
+    return data;
+  }
+
   async function updateOwnProfile(changes) {
     if (!profile) throw new Error('Aucun profil connecté.');
     const values = {};
@@ -903,6 +929,8 @@
     listProfiles,
     listCongregations,
     saveCongregation,
+    listPendingProfiles,
+    assignPendingProfile,
     updateOwnProfile,
     assignRole,
     enabled: true
