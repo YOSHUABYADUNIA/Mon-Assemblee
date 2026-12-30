@@ -263,7 +263,18 @@
         }
       });
       if (error) {
-        setMessage(error.message, true);
+        const code = String(error.code || '');
+        const status = Number(error.status || 0);
+        const message = String(error.message || '');
+        if (status === 429 || code === 'over_email_send_rate_limit' || /email rate limit exceeded/i.test(message)) {
+          setMessage('Le service e-mail a atteint sa limite temporaire d’envoi. Ne recréez pas votre compte : si votre demande a déjà été enregistrée, elle reste en attente. Patientez avant de demander un nouvel e-mail de confirmation, puis vérifiez aussi les courriers indésirables.', true);
+        } else if (code === 'email_address_invalid' || /invalid email/i.test(message)) {
+          setMessage('Cette adresse e-mail semble invalide. Vérifiez son orthographe puis réessayez.', true);
+        } else if (code === 'user_already_exists' || /already registered|user already registered/i.test(message)) {
+          setMessage('Cette adresse e-mail possède déjà un compte. Utilisez Connexion ou la procédure de récupération du mot de passe.', true);
+        } else {
+          setMessage(message || 'Inscription impossible. Vérifiez votre connexion puis réessayez.', true);
+        }
         return;
       }
       if (data.session) await handleSession(data.session);
