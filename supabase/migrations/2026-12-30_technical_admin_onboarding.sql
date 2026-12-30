@@ -142,3 +142,9 @@ using (public.is_platform_admin() or private.is_technical_admin())
 with check (public.is_platform_admin() or private.is_technical_admin());
 
 -- Existing profiles_select/profiles_update policies call the functions replaced above.
+
+drop policy if exists congregations_mfa_enforcement on public.congregations;
+create policy congregations_mfa_enforcement on public.congregations
+as restrictive for all to authenticated
+using (public.mfa_satisfied())
+with check (public.mfa_satisfied());
