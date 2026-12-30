@@ -266,7 +266,9 @@
         const code = String(error.code || '');
         const status = Number(error.status || 0);
         const message = String(error.message || '');
-        if (status === 504 || code === 'request_timeout' || /context deadline exceeded|request timeout/i.test(message)) {
+        if (/535|BadCredentials|Username and Password not accepted/i.test(message)) {
+          setMessage('Le serveur Gmail a refusé l’authentification SMTP. L’administrateur doit vérifier dans Supabase que le nom d’utilisateur est l’adresse Gmail expéditrice et que le mot de passe est le mot de passe d’application Google correspondant, sans espaces.', true);
+        } else if (status === 504 || code === 'request_timeout' || /context deadline exceeded|request timeout/i.test(message)) {
           setMessage('Le serveur e-mail ne répond pas assez vite. Votre compte a peut-être déjà été créé : ne recommencez pas immédiatement l’inscription. Vérifiez votre boîte de réception et les courriers indésirables, puis réessayez plus tard ou utilisez Connexion si votre compte apparaît déjà.', true);
         } else if (status === 429 || code === 'over_email_send_rate_limit' || /email rate limit exceeded/i.test(message)) {
           setMessage('Le service e-mail a atteint sa limite temporaire d’envoi. Ne recréez pas votre compte : si votre demande a déjà été enregistrée, elle reste en attente. Patientez avant de demander un nouvel e-mail de confirmation, puis vérifiez aussi les courriers indésirables.', true);
