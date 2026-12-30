@@ -28,7 +28,13 @@ create or replace function public.can_read_profile(target_profile_id uuid)
 returns boolean language sql stable security definer set search_path = '' as $$
   select target_profile_id = auth.uid()
     or public.is_platform_admin()
-    or private.is_technical_admin()
+    or exists (
+      select 1 from public.profiles pending
+      where pending.id = target_profile_id
+        and pending.status = 'pending'
+        and pending.congregation_id is null
+        and private.is_technical_admin()
+    )
     or exists (
       select 1 from public.profiles target
       where target.id = target_profile_id
