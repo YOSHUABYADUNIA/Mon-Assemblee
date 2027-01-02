@@ -47,6 +47,10 @@ create table if not exists public.meeting_program_assignments (
   updated_at timestamptz not null default now()
 );
 
+alter table public.preaching_reports enable row level security;
+alter table public.notifications enable row level security;
+alter table public.meeting_program_assignments enable row level security;
+
 create index if not exists preaching_reports_congregation_idx on public.preaching_reports(congregation_id);
 create index if not exists preaching_reports_owner_idx on public.preaching_reports(owner_user_id);
 create index if not exists notifications_recipient_idx on public.notifications(recipient_user_id, is_read);
