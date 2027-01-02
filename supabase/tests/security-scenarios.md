@@ -12,7 +12,7 @@ Exécuter ces scénarios sur un projet Supabase de test avec deux congrégations
 - Un utilisateur ne peut pas choisir `LOCAL_ADMIN`, `TECHNICAL_ADMIN` ou un autre rôle élevé dans les métadonnées de son compte.
 - L’administrateur technique peut lire, ajouter, modifier et supprimer les profils et fiches membres de toutes les assemblées, sous réserve des protections des comptes privilégiés.
 - Le coordinateur COBE et le secrétaire peuvent ajouter, modifier et supprimer les fiches membres de leur assemblée active uniquement.
-- Le coordinateur COBE et le secrétaire ne peuvent pas modifier les membres d’une autre assemblée ni gérer les profils ou les comptes Auth.
+- Le coordinateur COBE et le secrétaire ne peuvent pas modifier les membres d’une autre assemblée ni gérer les profils ou les comptes Auth privilégiés ; la gestion des comptes non privilégiés de leur propre assemblée passe par la fonction Edge `manage-users`.
 - L’administrateur technique ne peut pas modifier ou supprimer son propre compte, un compte `TECHNICAL_ADMIN`, un compte `LOCAL_ADMIN` ou un administrateur de plateforme actif.
 
 ## Rapports et attributions de programme

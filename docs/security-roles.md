@@ -14,18 +14,12 @@ Le PWA synchronise **membres**, **rapports mensuels**, **tâches**, **programmes
 | Surveillant de groupe | Les membres, rapports et tâches de son groupe, plus son propre groupe. |
 | Surveillant du territoire | Lecture des membres pour attribuer les territoires, gestion des territoires et publication d’assemblée ; pas la modification des fiches membres. |
 | Assistant ministériel | Lecture des membres sans ajout ; fonctions `ACCUEIL`, `SONORISATION`, `PROPRETE_SALLE`, `PUBLICATIONS` ou `COMPTABLE` selon les attributions de `member_functions`. |
-| Secrétaire | Ajout, modification et suppression des fiches membres de son assemblée, lecture et gestion des rapports, publication d’assemblée et traitement des demandes. |
-| Anciens (COBE) | Lecture et ajout de tous les membres de leur assemblée, avec adresse, dates de naissance et de baptême ; gestion des tâches et publications selon les règles existantes. |
-| Coordinateur du collège des anciens (`COBE_COORDINATOR`) | Ajout, modification et suppression des fiches membres de sa congrégation, attributions des programmes semaine/week-end, tâches et fonctions de sa congrégation. |
-| Administrateur local | Gestion des données principales et des profils de sa congrégation. |
-| Coordinateur VCM | Programme des réunions et attributions individuelles semaine/week-end de sa congrégation, publication d’assemblée. |
-| Administrateur technique | CRUD global des profils et fiches membres de toutes les assemblées et gestion des assemblées de la plateforme, sans appartenance à une assemblée ni fiche membre ; les comptes Auth restent hors de ce périmètre. |
-| Secrétaire | Gestion des membres et comptes non privilégiés de son assemblée (ajouter, modifier, supprimer), lecture/gestion des rapports, publication d’assemblée et traitement des demandes. |
-| Anciens (COBE) | Lecture élargie des membres, rapports et tâches, gestion des tâches, publication d’assemblée et lecture de l’audit. |
-| Coordinateur du collège des anciens (`COBE_COORDINATOR`) | Programme des réunions, tâches des anciens, publication d’assemblée, gestion des membres et comptes non privilégiés de son assemblée (ajouter, modifier, supprimer), attribution des rôles d’accès non privilégiés, fonctions, rôles avec adjoints et attributions de prédication de sa congrégation. |
+| Secrétaire | Ajout, modification et suppression des fiches membres et des comptes non privilégiés de son assemblée, lecture et gestion des rapports, publication d’assemblée et traitement des demandes. |
+| Anciens (COBE) | Lecture et ajout de tous les membres de leur assemblée, avec adresse, dates de naissance et de baptême ; lecture élargie des rapports et tâches, gestion des tâches, publication d’assemblée et lecture de l’audit. |
+| Coordinateur du collège des anciens (`COBE_COORDINATOR`) | Ajout, modification et suppression des fiches membres et des comptes non privilégiés de sa congrégation, attributions des programmes semaine/week-end, tâches et fonctions de sa congrégation, attribution des rôles d’accès non privilégiés, rôles avec adjoints et attributions de prédication. |
 | Administrateur local | Gestion des données principales et des profils non privilégiés de sa congrégation. |
-| Coordinateur VCM | Programme des réunions, ses propres données et publication d’assemblée. |
-| Administrateur technique | Gestion centralisée de tous les utilisateurs de toutes les assemblées (ajouter, modifier, supprimer), attribution des rôles d’accès et gestion des assemblées de la plateforme, sans appartenance à une assemblée ni fiche membre. |
+| Coordinateur VCM | Programme des réunions et attributions individuelles semaine/week-end de sa congrégation, ses propres données et publication d’assemblée. |
+| Administrateur technique | CRUD global des profils, fiches membres et comptes Auth de toutes les assemblées (ajouter, modifier, supprimer), attribution des rôles d’accès et gestion des assemblées de la plateforme, sans appartenance à une assemblée ni fiche membre. |
 
 ## Premier compte et inscription
 
@@ -39,10 +33,10 @@ Le trigger ne permet pas à un utilisateur de choisir un rôle élevé. Le ratta
 
 ## Gestion des utilisateurs et des membres
 
-- `TECHNICAL_ADMIN` peut lire, ajouter, modifier et supprimer les profils et les fiches `members` de toutes les assemblées. Il ne peut pas appartenir lui-même à une assemblée ni être lié à une fiche membre.
+- `TECHNICAL_ADMIN` peut lire, ajouter, modifier et supprimer les profils, les fiches `members` et les comptes Auth de toutes les assemblées. Il ne peut pas appartenir lui-même à une assemblée ni être lié à une fiche membre.
 - L’administrateur technique ne peut pas modifier ou supprimer son propre compte, un compte `TECHNICAL_ADMIN`, un compte `LOCAL_ADMIN` ou un administrateur de plateforme actif. L’attribution des rôles privilégiés reste limitée aux règles existantes.
-- `COBE_COORDINATOR` et `SECRETARY` peuvent ajouter, modifier et supprimer les fiches membres de leur assemblée active uniquement. Ils ne peuvent pas gérer les membres d’une autre assemblée ni les profils ou comptes Auth.
-- La suppression d’un profil ne supprime pas le compte Auth `auth.users`. La création et la suppression des comptes de connexion restent hors de ce périmètre.
+- `COBE_COORDINATOR`, `SECRETARY` et `LOCAL_ADMIN` peuvent ajouter, modifier et supprimer les fiches membres et les comptes Auth non privilégiés de leur assemblée active uniquement. Ils ne peuvent pas gérer les membres d’une autre assemblée ni les comptes privilégiés.
+- La création, la modification et la suppression des comptes de connexion `auth.users` passent par la fonction Edge `supabase/functions/manage-users` (clé service role côté serveur, migration `2026-12-30_user_management.sql`) et sont journalisées dans `audit_logs` ; la suppression d’un profil seul ne supprime pas le compte Auth.
 
 ## Rapports de prédication et attributions de programme
 

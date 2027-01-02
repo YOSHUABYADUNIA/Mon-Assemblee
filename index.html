@@ -1991,14 +1991,10 @@
         const manageUsers = canManageAssemblyUsers();
         return `
           <div class="role-member-banner">
-            <span><strong>${esc(roleLabel)}</strong> : ${canManageAssemblyMembers() ? 'vous pouvez gérer les membres selon vos droits.' : 'vous pouvez consulter les informations autorisées.'}</span>
-            <div class="flex gap-2">
-              <button class="btn btn-secondary btn-sm" data-action="view-members">Voir (${state.members.length})</button>
-              ${canAddAssemblyMembers() ? `<button class="btn btn-primary btn-sm" data-action="add-member">+ Ajouter membre</button>` : ''}
-            <span><strong>${esc(roleLabel)}</strong> : ${manageMembers || manageUsers ? 'vous pouvez ajouter, modifier ou supprimer les membres de votre assemblée.' : 'vous pouvez consulter les informations autorisées.'}</span>
+            <span><strong>${esc(roleLabel)}</strong> : ${manageMembers || manageUsers ? 'vous pouvez gérer les membres et utilisateurs selon vos droits.' : 'vous pouvez consulter les informations autorisées.'}</span>
             <div class="flex gap-2" style="flex-wrap:wrap;">
               <button class="btn btn-secondary btn-sm" data-action="view-members">Membres (${state.members.length})</button>
-              ${manageMembers ? `<button class="btn btn-primary btn-sm" data-action="add-member">+ Ajouter membre</button>` : ''}
+              ${canAddAssemblyMembers() ? `<button class="btn btn-primary btn-sm" data-action="add-member">+ Ajouter membre</button>` : ''}
               ${manageUsers ? `<button class="btn btn-secondary btn-sm" data-action="manage-users">Gérer les utilisateurs</button>` : ''}
             </div>
           </div>
@@ -2103,25 +2099,24 @@
             b.addEventListener('click', () => {
               const mem = getMember(b.dataset.delMember);
               if (!mem) return;
-              confirmDialog('Supprimer ce membre ?', `Voulez-vous supprimer « ${mem.name} » ?`, async () => {
-                if (currentSupabaseProfile() && window.SupabaseApp && window.SupabaseApp.deleteMember) {
-                  try {
-                    await window.SupabaseApp.deleteMember(mem.id);
-                    await window.SupabaseApp.loadData();
-                    toast('Membre supprimé.', 'success');
-                    renderCurrentPage();
-                    openMembersListModal();
-                  } catch (error) {
-                    toast(error.message || 'Impossible de supprimer le membre.', 'error');
-                  }
-                  return;
-                }
               confirmDialog(
                 'Supprimer ce membre ?',
                 currentSupabaseProfile()
                   ? `Voulez-vous supprimer « ${mem.name} » de l’assemblée ?`
                   : `Voulez-vous retirer « ${mem.name} » de la liste locale ?`,
-                () => {
+                async () => {
+                  if (currentSupabaseProfile() && window.SupabaseApp && window.SupabaseApp.deleteMember) {
+                    try {
+                      await window.SupabaseApp.deleteMember(mem.id);
+                      await window.SupabaseApp.loadData();
+                      toast('Membre supprimé.', 'success');
+                      renderCurrentPage();
+                      openMembersListModal();
+                    } catch (error) {
+                      toast(error.message || 'Impossible de supprimer le membre.', 'error');
+                    }
+                    return;
+                  }
                 state.members = state.members.filter(x => x.id !== mem.id);
                 saveState();
                 renderCurrentPage();
@@ -2138,9 +2133,6 @@
         const profile = currentSupabaseProfile();
         if (profile && ((memberId && !canEditAssemblyMembers()) || (!memberId && !canAddAssemblyMembers()))) {
           toast(memberId ? 'Vous ne pouvez pas modifier ce membre.' : 'Vous ne pouvez pas ajouter de membres.', 'error');
-      function openMemberFormModal(memberId) {
-        if (!memberId && currentSupabaseProfile() && !canManageAssemblyMembers()) {
-          toast('Votre rôle ne permet pas d’ajouter de membres.', 'error');
           return;
         }
         const existing = memberId ? getMember(memberId) : null;
@@ -2213,7 +2205,6 @@
           const name = document.getElementById('mfName').value.trim();
           if (!name) { toast('Veuillez saisir le nom complet.', 'error'); return; }
           const congregationSelect = document.getElementById('mfCongregation');
-          const payload = {
           const payload = Object.assign({}, existing || {}, {
             id: existing ? existing.id : uid('m'),
             congregation_id: congregationSelect ? congregationSelect.value : (profile ? profile.congregation_id : null),
@@ -2226,7 +2217,7 @@
             birth_date: document.getElementById('mfBirthDate').value || null,
             baptism_date: document.getElementById('mfBaptismDate').value || null,
             notes: document.getElementById('mfNotes').value.trim()
-          };
+          });
           if (profile && window.SupabaseApp && window.SupabaseApp.saveMember) {
             const saveButton = document.getElementById('mfSave');
             try {
@@ -2242,7 +2233,6 @@
             }
             return;
           }
-          });
           if (existing) {
             const idx = state.members.findIndex(x => x.id === existing.id);
             if (idx >= 0) state.members[idx] = payload;
@@ -2291,6 +2281,8 @@
         const profile = currentSupabaseProfile();
         if (!profile) return true;
         return Boolean(window.SupabaseApp && window.SupabaseApp.canDeleteMembers && window.SupabaseApp.canDeleteMembers());
+      }
+
       function canManageAssemblyUsers() {
         const profile = currentSupabaseProfile();
         return Boolean(profile && window.SupabaseApp && window.SupabaseApp.canManageUsers && window.SupabaseApp.canManageUsers());
@@ -3430,13 +3422,10 @@
           const accessRoleIds = ['PROCLAIMER', 'GROUP_OVERSEER', 'SERVICE_OVERSEER', 'SECRETARY', 'COBE', 'COBE_COORDINATOR', 'LOCAL_ADMIN', 'VCM_COORDINATOR', 'TECHNICAL_ADMIN'];
           const technical = window.SupabaseApp.canAssignElevatedRoles();
           const adminProfiles = window.SupabaseApp.canManageCongregations();
-          const assignableRoles = roles.filter(role => accessRoleIds.includes(role.id) && (technical ? role.id === 'COBE_COORDINATOR' : !elevatedRoles.includes(role.id)));
-          const rows = profiles.map(item => {
-            const locked = item.id === profile.id || item.role_id === 'TECHNICAL_ADMIN' || (!technical && elevatedRoles.includes(item.role_id));
-            const adminManaged = adminProfiles && item.id !== profile.id && !['TECHNICAL_ADMIN', 'LOCAL_ADMIN'].includes(item.role_id);
           const assignableRoles = roles.filter(role => accessRoleIds.includes(role.id) && (technical || !elevatedRoles.includes(role.id)));
           const rows = profiles.map(item => {
             const locked = item.id === profile.id || (!technical && elevatedRoles.includes(item.role_id));
+            const adminManaged = adminProfiles && item.id !== profile.id && !['TECHNICAL_ADMIN', 'LOCAL_ADMIN'].includes(item.role_id);
             const options = assignableRoles.map(role => {
               const disabled = locked || (!technical && elevatedRoles.includes(role.id));
               return `<option value="${esc(role.id)}" ${item.role_id === role.id ? 'selected' : ''} ${disabled ? 'disabled' : ''}>${esc(role.label_fr)}</option>`;
