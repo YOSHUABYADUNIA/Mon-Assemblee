@@ -544,7 +544,6 @@
 
   function canDeleteMembers() {
     return Boolean(profile && (platformAdmin || ['LOCAL_ADMIN', 'COBE_COORDINATOR', 'SECRETARY', 'TECHNICAL_ADMIN'].includes(profile.role_id)));
-    return Boolean(profile && ['LOCAL_ADMIN', 'GROUP_OVERSEER', 'COBE_COORDINATOR', 'SECRETARY'].includes(profile.role_id));
   }
 
   function canPublishAssemblyContent() {

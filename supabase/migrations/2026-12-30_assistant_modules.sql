@@ -15,6 +15,8 @@ create table if not exists public.assistant_function_entries (
   updated_at timestamptz not null default now()
 );
 
+alter table public.assistant_function_entries enable row level security;
+
 create index if not exists assistant_function_entries_congregation_idx on public.assistant_function_entries(congregation_id, function_type);
 create index if not exists assistant_function_entries_member_idx on public.assistant_function_entries(member_id);
 
