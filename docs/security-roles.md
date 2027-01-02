@@ -10,14 +10,15 @@ Le PWA synchronise **membres**, **rapports mensuels**, **tâches**, **programmes
 
 | Rôle | Accès principal |
 | --- | --- |
-| Proclamateur | Son propre profil et son activité, les publications et avis de l’assemblée, son territoire assigné ; ne peut pas ajouter de fiches membres et les actions de gestion sont masquées. |
+| Proclamateur | Lecture des membres de son assemblée, publications et avis, territoire assigné et rapport de prédication personnel ; ne peut pas ajouter d’autres fiches membres. |
 | Surveillant de groupe | Les membres, rapports et tâches de son groupe, plus son propre groupe. |
 | Surveillant du territoire | Lecture des membres pour attribuer les territoires, gestion des territoires et publication d’assemblée ; pas la modification des fiches membres. |
+| Assistant ministériel | Lecture des membres sans ajout ; fonctions `ACCUEIL`, `SONORISATION`, `PROPRETE_SALLE`, `PUBLICATIONS` ou `COMPTABLE` selon les attributions de `member_functions`. |
 | Secrétaire | Ajout, modification et suppression des fiches membres de son assemblée, lecture et gestion des rapports, publication d’assemblée et traitement des demandes. |
-| Anciens (COBE) | Lecture élargie des membres, rapports et tâches, gestion des tâches, publication d’assemblée et lecture de l’audit. |
-| Coordinateur du collège des anciens (`COBE_COORDINATOR`) | Ajout, modification et suppression des fiches membres de sa congrégation, programme des réunions, tâches des anciens, publication d’assemblée et gestion des fonctions, rôles avec adjoints et attributions de prédication. |
+| Anciens (COBE) | Lecture et ajout de tous les membres de leur assemblée, avec adresse, dates de naissance et de baptême ; gestion des tâches et publications selon les règles existantes. |
+| Coordinateur du collège des anciens (`COBE_COORDINATOR`) | Ajout, modification et suppression des fiches membres de sa congrégation, attributions des programmes semaine/week-end, tâches et fonctions de sa congrégation. |
 | Administrateur local | Gestion des données principales et des profils de sa congrégation. |
-| Coordinateur VCM | Programme des réunions, ses propres données et publication d’assemblée. |
+| Coordinateur VCM | Programme des réunions et attributions individuelles semaine/week-end de sa congrégation, publication d’assemblée. |
 | Administrateur technique | CRUD global des profils et fiches membres de toutes les assemblées et gestion des assemblées de la plateforme, sans appartenance à une assemblée ni fiche membre ; les comptes Auth restent hors de ce périmètre. |
 
 ## Premier compte et inscription
@@ -36,6 +37,15 @@ Le trigger ne permet pas à un utilisateur de choisir un rôle élevé. Le ratta
 - L’administrateur technique ne peut pas modifier ou supprimer son propre compte, un compte `TECHNICAL_ADMIN`, un compte `LOCAL_ADMIN` ou un administrateur de plateforme actif. L’attribution des rôles privilégiés reste limitée aux règles existantes.
 - `COBE_COORDINATOR` et `SECRETARY` peuvent ajouter, modifier et supprimer les fiches membres de leur assemblée active uniquement. Ils ne peuvent pas gérer les membres d’une autre assemblée ni les profils ou comptes Auth.
 - La suppression d’un profil ne supprime pas le compte Auth `auth.users`. La création et la suppression des comptes de connexion restent hors de ce périmètre.
+
+## Rapports de prédication et attributions de programme
+
+- Les membres actifs de l’assemblée, dont les proclamateurs et assistants ministériels, peuvent lire les fiches membres. Seuls les rôles autorisés peuvent ajouter, modifier ou supprimer ces fiches ; les anciens peuvent ajouter mais pas modifier ou supprimer.
+- Les fonctions des assistants sont portées par `member_functions` : `ACCUEIL`, `SONORISATION`, `PROPRETE_SALLE`, `PUBLICATIONS` et `COMPTABLE`. Elles donnent accès aux espaces correspondants sans leur donner le droit d’ajouter des membres.
+- Les entrées de ces modules sont persistées dans `assistant_function_entries` avec RLS : les assistants gèrent leur fonction, les anciens/coordinateurs/administrateurs locaux gèrent leur assemblée, et le secrétaire gère aussi les publications et la comptabilité.
+- Un proclamateur peut créer son propre rapport dans `preaching_reports`. Les rôles `PIONNIER_AUXILIAIRE`, `PIONNIER_PERMANENT`, `PIONNIER_SPECIAL` et `MISSIONNAIRE` imposent respectivement 30, 50, 100 et 100 heures.
+- À l’envoi d’un rapport `Envoyé`, un trigger crée une notification pour chaque secrétaire actif de l’assemblée.
+- `COBE_COORDINATOR` et `VCM_COORDINATOR` peuvent ajouter, modifier et supprimer les attributions de `meeting_program_assignments` dans leur assemblée. Chaque attribution liée à un membre et à son compte crée une notification directe pour ce destinataire.
 
 ## Confirmation e-mail et Vercel
 
