@@ -28,6 +28,7 @@
   let mfaChallengeId = null;
   let handlingSession = false;
   let platformAdmin = false;
+  let currentFunctionRoles = [];
   let synced = emptySynced();
 
   function emptySynced() {
@@ -308,6 +309,7 @@
     profile = null;
     congregationId = null;
     platformAdmin = false;
+    currentFunctionRoles = [];
     mfaFactorId = null;
     mfaChallengeId = null;
     synced = emptySynced();
@@ -420,12 +422,13 @@
 
   async function loadData() {
     setMessage('Chargement de vos données…', false);
-    if (!congregationId) {
+    const technicalAccess = Boolean(profile && (profile.role_id === 'TECHNICAL_ADMIN' || platformAdmin));
+    if (!congregationId && !technicalAccess) {
       loadWithoutCongregation();
       return;
     }
     const [membersResponse, reportsResponse, tasksResponse, weeksResponse, activitiesResponse, publicationsResponse, requestsResponse, territoriesResponse, functionsResponse, assemblyRolesResponse, ministryAssignmentsResponse, congregationResponse] = await Promise.all([
-      client.from('members').select('id, user_id, group_id, group_name, role, payload'),
+      client.from('members').select('id, congregation_id, user_id, group_id, group_name, role, address, birth_date, baptism_date, payload'),
       client.from('service_reports').select('id, member_id, owner_user_id, group_id, is_locked, payload'),
       client.from('tasks').select('id, assignee_user_id, assignee_member_id, group_id, payload'),
       client.from('meeting_programs').select('id, week_start, payload'),
@@ -436,11 +439,15 @@
       client.from('member_functions').select('id, member_id, member_name, role_id, assigned_by, created_at'),
       client.from('member_assembly_roles').select('id, member_id, member_name, role_id, adjoint_member_id, adjoint_member_name, assigned_by, created_at'),
       client.from('ministry_assignments').select('id, member_id, member_name, role_id, assigned_by, created_at'),
-      client.from('congregations').select('name').eq('id', congregationId).maybeSingle()
+      congregationId
+        ? client.from('congregations').select('name').eq('id', congregationId).maybeSingle()
+        : Promise.resolve({ data: null, error: null })
     ]);
     if (congregationResponse.error) throw congregationResponse.error;
     const next = hooks.normalizeState(readLocalModules());
-    next.congregationName = congregationResponse.data ? congregationResponse.data.name : next.congregationName;
+    next.congregationName = congregationId
+      ? (congregationResponse.data ? congregationResponse.data.name : next.congregationName)
+      : 'Administration technique';
     next.members = rows(membersResponse);
     next.monthlyReports = rows(reportsResponse);
     next.elderTasks = rows(tasksResponse);
@@ -462,6 +469,10 @@
     next.assemblyRequests = rows(requestsResponse);
     next.territories = rows(territoriesResponse);
     next.memberFunctions = rows(functionsResponse);
+    const ownMember = next.members.find(member => profile && member.user_id === profile.id);
+    currentFunctionRoles = ownMember
+      ? next.memberFunctions.filter(item => item.member_id === ownMember.id).map(item => item.role_id)
+      : [];
     next.memberAssemblyRoles = rows(assemblyRolesResponse);
     next.ministryAssignments = rows(ministryAssignmentsResponse);
     synced = makeSynced(next);
@@ -488,6 +499,11 @@
     const allowed = (pagesByRole[profile && profile.role_id] || ['home', 'ministry']).slice();
     if (!allowed.includes('home')) allowed.push('home');
     if (!allowed.includes('ministry')) allowed.push('ministry');
+    const functionPages = { ACCUEIL: 'coord', SONORISATION: 'coord', PROPRETE_SALLE: 'service', PUBLICATIONS: 'ministry', COMPTABLE: 'secretaire' };
+    currentFunctionRoles.forEach(role => {
+      const page = functionPages[role];
+      if (page && !allowed.includes(page)) allowed.push(page);
+    });
     return allowed;
   }
 
@@ -498,15 +514,36 @@
       const page = el.dataset.page || el.dataset.goto;
       el.style.display = allowed.includes(page) ? '' : 'none';
     });
-    const manageMembers = canManageMembers();
+    const addMembers = canAddMembers();
+    const editMembers = canEditMembers();
+    const deleteMembers = canDeleteMembers();
     const quickAdd = byId('btnQuickAddMember');
-    if (quickAdd) quickAdd.style.display = manageMembers ? '' : 'none';
-    document.querySelectorAll('[data-action="add-member"], #mAddNew, [data-edit-member], [data-del-member]').forEach(el => {
-      el.style.display = manageMembers ? '' : 'none';
+    if (quickAdd) quickAdd.style.display = addMembers ? '' : 'none';
+    document.querySelectorAll('[data-action="add-member"], #mAddNew').forEach(el => {
+      el.style.display = addMembers ? '' : 'none';
+    });
+    document.querySelectorAll('[data-edit-member]').forEach(el => {
+      el.style.display = editMembers ? '' : 'none';
+    });
+    document.querySelectorAll('[data-del-member]').forEach(el => {
+      el.style.display = deleteMembers ? '' : 'none';
     });
   }
 
+  function canAddMembers() {
+    return Boolean(profile && (platformAdmin || ['LOCAL_ADMIN', 'GROUP_OVERSEER', 'COBE_COORDINATOR', 'SECRETARY', 'COBE', 'TECHNICAL_ADMIN'].includes(profile.role_id)));
+  }
+
+  function canEditMembers() {
+    return Boolean(profile && (platformAdmin || ['LOCAL_ADMIN', 'GROUP_OVERSEER', 'COBE_COORDINATOR', 'SECRETARY', 'TECHNICAL_ADMIN'].includes(profile.role_id)));
+  }
+
   function canManageMembers() {
+    return canAddMembers() || canEditMembers() || canDeleteMembers();
+  }
+
+  function canDeleteMembers() {
+    return Boolean(profile && (platformAdmin || ['LOCAL_ADMIN', 'COBE_COORDINATOR', 'SECRETARY', 'TECHNICAL_ADMIN'].includes(profile.role_id)));
     return Boolean(profile && ['LOCAL_ADMIN', 'GROUP_OVERSEER', 'COBE_COORDINATOR', 'SECRETARY'].includes(profile.role_id));
   }
 
@@ -516,6 +553,10 @@
 
   function canManageAssignments() {
     return Boolean(profile && congregationId && (profile.role_id === 'COBE_COORDINATOR' || profile.role_id === 'LOCAL_ADMIN'));
+  }
+
+  function canManageMeetingAssignments() {
+    return Boolean(profile && congregationId && (profile.role_id === 'COBE_COORDINATOR' || profile.role_id === 'VCM_COORDINATOR' || profile.role_id === 'LOCAL_ADMIN'));
   }
 
   function canManageCongregations() {
@@ -540,6 +581,10 @@
 
   function getProfile() {
     return profile ? Object.assign({}, profile) : null;
+  }
+
+  function getFunctionRoles() {
+    return currentFunctionRoles.slice();
   }
 
   function updateRoleUI() {
@@ -581,11 +626,14 @@
     if (key === 'members') {
       return {
         id: item.id,
-        congregation_id: congregationId,
+        congregation_id: item.congregation_id || congregationId,
         user_id: item.user_id || null,
         group_id: item.group_id || null,
-        group_name: item.group || null,
+        group_name: item.group || item.group_name || null,
         role: item.role || 'Proclamateur',
+        address: item.address || null,
+        birth_date: item.birth_date || null,
+        baptism_date: item.baptism_date || null,
         payload: item
       };
     }
@@ -1041,6 +1089,82 @@
     return data;
   }
 
+  async function saveMember(memberId, values) {
+    if (!profile || (memberId ? !canEditMembers() : !canAddMembers())) throw new Error('Vous n’êtes pas autorisé à gérer les membres.');
+    const technical = canManageCongregations();
+    let existing = null;
+    if (memberId) {
+      const { data, error } = await client.from('members').select('*').eq('id', memberId).maybeSingle();
+      if (error) throw error;
+      if (!data) throw new Error('Membre introuvable.');
+      existing = data;
+    }
+    const congregationIdValue = technical
+      ? (values.congregation_id || (existing && existing.congregation_id))
+      : profile.congregation_id;
+    if (!congregationIdValue) throw new Error('Sélectionnez une assemblée.');
+    if (existing && existing.congregation_id !== congregationIdValue) {
+      throw new Error('La congrégation d’un membre ne peut pas être modifiée.');
+    }
+    if (!technical && existing && existing.congregation_id !== profile.congregation_id) {
+      throw new Error('Vous ne pouvez modifier que les membres de votre assemblée.');
+    }
+    const name = String(values.name || '').trim();
+    if (!name) throw new Error('Le nom complet est obligatoire.');
+    if (!memberId && !values.id) throw new Error('Identifiant du membre manquant.');
+    const role = String(values.role || (existing && existing.role) || 'Proclamateur');
+    const group = String(values.group || '').trim();
+    const previousPayload = existing && existing.payload ? existing.payload : {};
+    const address = values.address !== undefined ? String(values.address).trim() : (previousPayload.address || '');
+    const birthDate = values.birth_date !== undefined ? values.birth_date : (previousPayload.birth_date || null);
+    const baptismDate = values.baptism_date !== undefined ? values.baptism_date : (previousPayload.baptism_date || null);
+    const payload = Object.assign({}, previousPayload, {
+      id: memberId || values.id,
+      name,
+      gender: values.gender || previousPayload.gender || 'H',
+      role,
+      group,
+      phone: String(values.phone || '').trim(),
+      address,
+      birth_date: birthDate,
+      baptism_date: baptismDate,
+      notes: String(values.notes || '').trim()
+    });
+    if (existing && existing.user_id) payload.user_id = existing.user_id;
+    const groupId = existing && (existing.group_name === group || previousPayload.group === group)
+      ? existing.group_id
+      : null;
+    const row = {
+      congregation_id: congregationIdValue,
+      group_id: groupId,
+      group_name: group || null,
+      role,
+      address: address || null,
+      birth_date: birthDate,
+      baptism_date: baptismDate,
+      payload
+    };
+    if (!memberId) {
+      row.id = values.id;
+      row.user_id = values.user_id || null;
+    }
+    const response = memberId
+      ? await client.from('members').update(row).eq('id', memberId).select('*').maybeSingle()
+      : await client.from('members').insert(row).select('*').maybeSingle();
+    if (response.error) throw response.error;
+    if (!response.data) throw new Error('Membre introuvable ou enregistrement refusé.');
+    return response.data;
+  }
+
+  async function deleteMember(memberId) {
+    if (!profile || !canDeleteMembers()) throw new Error('Vous n’êtes pas autorisé à supprimer des membres.');
+    if (!memberId) throw new Error('Membre introuvable.');
+    const { data, error } = await client.from('members').delete().eq('id', memberId).select('id').maybeSingle();
+    if (error) throw error;
+    if (!data) throw new Error('Membre introuvable ou suppression refusée.');
+    return data;
+  }
+
   async function updateOwnProfile(changes) {
     if (!profile) throw new Error('Aucun profil connecté.');
     const values = {};
@@ -1053,6 +1177,224 @@
     profile = data;
     await loadData();
     return profile;
+  }
+
+  function canManageFunctionEntries(functionType) {
+    if (!profile) return false;
+    if (platformAdmin || ['COBE', 'COBE_COORDINATOR', 'LOCAL_ADMIN', 'TECHNICAL_ADMIN'].includes(profile.role_id)) return true;
+    if (profile.role_id === 'SECRETARY' && ['PUBLICATIONS', 'COMPTABLE'].includes(functionType)) return true;
+    return currentFunctionRoles.includes(functionType);
+  }
+
+  async function listFunctionEntries(functionType) {
+    if (!profile) throw new Error('Aucun profil connecté.');
+    const { data, error } = await client.from('assistant_function_entries').select('*').eq('function_type', functionType).order('entry_date', { ascending: false });
+    if (error) throw error;
+    return data || [];
+  }
+
+  async function saveFunctionEntry(values) {
+    if (!profile || !canManageFunctionEntries(values.function_type)) {
+      throw new Error('Vous n’êtes pas autorisé à gérer ce module de fonction.');
+    }
+    const congregationIdValue = values.congregation_id || profile.congregation_id;
+    if (!congregationIdValue) throw new Error('Sélectionnez une assemblée.');
+    const title = String(values.title || '').trim();
+    if (!title || !values.entry_date) throw new Error('Renseignez la date et le titre.');
+    const row = {
+      id: values.id || 'ae_' + Math.random().toString(36).slice(2, 10),
+      congregation_id: congregationIdValue,
+      function_type: values.function_type,
+      member_id: values.member_id || null,
+      assignee_user_id: values.assignee_user_id || null,
+      group_id: values.group_id || null,
+      group_name: values.group_name || null,
+      entry_date: values.entry_date,
+      title,
+      status: values.status || 'Programmé',
+      payload: values.payload || {},
+      created_by: profile.id
+    };
+    if (row.member_id && !row.assignee_user_id) {
+      const { data: member, error: memberError } = await client.from('members').select('user_id').eq('id', row.member_id).maybeSingle();
+      if (memberError) throw memberError;
+      row.assignee_user_id = member ? member.user_id : null;
+    }
+    const response = values.id
+      ? await client.from('assistant_function_entries').update(row).eq('id', values.id).select('*').maybeSingle()
+      : await client.from('assistant_function_entries').insert(row).select('*').maybeSingle();
+    if (response.error) throw response.error;
+    if (!response.data) throw new Error('Entrée introuvable ou enregistrement refusé.');
+    return response.data;
+  }
+
+  async function deleteFunctionEntry(entryId) {
+    if (!profile) throw new Error('Aucun profil connecté.');
+    const { data: entry, error: entryError } = await client.from('assistant_function_entries').select('function_type').eq('id', entryId).maybeSingle();
+    if (entryError) throw entryError;
+    if (!entry || !canManageFunctionEntries(entry.function_type)) throw new Error('Vous n’êtes pas autorisé à supprimer cette entrée.');
+    const { data, error } = await client.from('assistant_function_entries').delete().eq('id', entryId).select('id').maybeSingle();
+    if (error) throw error;
+    if (!data) throw new Error('Entrée introuvable ou suppression refusée.');
+    return data;
+  }
+
+  async function listPreachingReports() {
+    if (!profile) throw new Error('Aucun profil connecté.');
+    const { data, error } = await client.from('preaching_reports').select('*').order('report_date', { ascending: false });
+    if (error) throw error;
+    return data || [];
+  }
+
+  async function savePreachingReport(values) {
+    if (!profile) throw new Error('Aucun profil connecté.');
+    const technical = canManageCongregations();
+    const congregationIdValue = values.congregation_id || profile.congregation_id;
+    if (!congregationIdValue) throw new Error('Sélectionnez une assemblée.');
+    const ownerUserId = technical ? (values.owner_user_id || profile.id) : profile.id;
+    const content = String(values.content || '').trim();
+    if (!content) throw new Error('Le rapport est obligatoire.');
+    const pioneerRole = values.pioneer_role || null;
+    const pioneerHours = {
+      PIONNIER_AUXILIAIRE: 30,
+      PIONNIER_PERMANENT: 50,
+      PIONNIER_SPECIAL: 100,
+      MISSIONNAIRE: 100
+    };
+    if (pioneerRole && !pioneerHours[pioneerRole]) throw new Error('Rôle de pionnier invalide.');
+    let memberId = values.member_id || null;
+    if (!memberId) {
+      const { data: member, error: memberError } = await client.from('members').select('id').eq('user_id', ownerUserId).maybeSingle();
+      if (memberError) throw memberError;
+      memberId = member ? member.id : null;
+    }
+    const row = {
+      id: values.id || 'pr_' + Math.random().toString(36).slice(2, 10),
+      congregation_id: congregationIdValue,
+      member_id: memberId,
+      owner_user_id: ownerUserId,
+      report_date: values.report_date || new Date().toISOString().slice(0, 10),
+      pioneer_role: pioneerRole,
+      hours: pioneerRole ? pioneerHours[pioneerRole] : Number(values.hours) || 0,
+      content,
+      status: values.status || 'Envoyé'
+    };
+    const response = values.id
+      ? await client.from('preaching_reports').update(row).eq('id', values.id).select('*').maybeSingle()
+      : await client.from('preaching_reports').insert(row).select('*').maybeSingle();
+    if (response.error) throw response.error;
+    if (!response.data) throw new Error('Rapport introuvable ou enregistrement refusé.');
+    return response.data;
+  }
+
+  async function deletePreachingReport(reportId) {
+    if (!profile) throw new Error('Aucun profil connecté.');
+    const { data, error } = await client.from('preaching_reports').delete().eq('id', reportId).select('id').maybeSingle();
+    if (error) throw error;
+    if (!data) throw new Error('Rapport introuvable ou suppression refusée.');
+    return data;
+  }
+
+  async function listNotifications() {
+    if (!profile) throw new Error('Aucun profil connecté.');
+    const { data, error } = await client.from('notifications').select('*').order('created_at', { ascending: false });
+    if (error) throw error;
+    return data || [];
+  }
+
+  async function markNotificationRead(notificationId) {
+    if (!profile) throw new Error('Aucun profil connecté.');
+    const { data, error } = await client.from('notifications').update({ is_read: true }).eq('id', notificationId).select('*').maybeSingle();
+    if (error) throw error;
+    if (!data) throw new Error('Notification introuvable ou modification refusée.');
+    return data;
+  }
+
+  async function listMeetingAssignments() {
+    if (!profile) throw new Error('Aucun profil connecté.');
+    const { data, error } = await client.from('meeting_program_assignments').select('*').order('week_start', { ascending: false });
+    if (error) throw error;
+    return data || [];
+  }
+
+  async function saveMeetingAssignment(values) {
+    if (!profile || (!canManageMeetingAssignments() && !canManageCongregations())) {
+      throw new Error('Vous n’êtes pas autorisé à gérer les attributions de programme.');
+    }
+    const congregationIdValue = values.congregation_id || congregationId;
+    if (!congregationIdValue) throw new Error('Sélectionnez une assemblée.');
+    const title = String(values.title || '').trim();
+    if (!title || !values.week_start || !values.member_id) throw new Error('Renseignez la semaine, le membre et le titre.');
+    const { data: member, error: memberError } = await client.from('members').select('id, user_id, congregation_id').eq('id', values.member_id).maybeSingle();
+    if (memberError) throw memberError;
+    if (!member || member.congregation_id !== congregationIdValue) throw new Error('Le membre appartient à une autre assemblée.');
+    const assigneeUserId = values.assignee_user_id || member.user_id;
+    if (!assigneeUserId) throw new Error('Le membre doit être lié à un compte pour recevoir l’attribution.');
+    const row = {
+      id: values.id || 'ma_' + Math.random().toString(36).slice(2, 10),
+      congregation_id: congregationIdValue,
+      meeting_program_id: values.meeting_program_id || null,
+      member_id: values.member_id,
+      assignee_user_id: assigneeUserId,
+      week_start: values.week_start,
+      session: values.session === 'week-end' ? 'week-end' : 'semaine',
+      title,
+      notes: String(values.notes || '').trim() || null,
+      assigned_by: profile.id
+    };
+    const response = values.id
+      ? await client.from('meeting_program_assignments').update(row).eq('id', values.id).select('*').maybeSingle()
+      : await client.from('meeting_program_assignments').insert(row).select('*').maybeSingle();
+    if (response.error) throw response.error;
+    if (!response.data) throw new Error('Attribution introuvable ou enregistrement refusé.');
+    return response.data;
+  }
+
+  async function deleteMeetingAssignment(assignmentId) {
+    if (!profile || (!canManageMeetingAssignments() && !canManageCongregations())) {
+      throw new Error('Vous n’êtes pas autorisé à gérer les attributions de programme.');
+    }
+    const { data, error } = await client.from('meeting_program_assignments').delete().eq('id', assignmentId).select('id').maybeSingle();
+    if (error) throw error;
+    if (!data) throw new Error('Attribution introuvable ou suppression refusée.');
+    return data;
+  }
+
+  async function adminUpdateProfile(profileId, values) {
+    if (!canManageCongregations()) throw new Error('Accès réservé aux administrateurs techniques.');
+    if (!profileId) throw new Error('Profil introuvable.');
+    const changes = {};
+    if (values.full_name !== undefined) {
+      const fullName = String(values.full_name).trim();
+      if (!fullName) throw new Error('Le nom complet est obligatoire.');
+      changes.full_name = fullName;
+    }
+    if (values.email !== undefined) {
+      const email = String(values.email).trim().toLowerCase();
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Saisissez une adresse e-mail valide.');
+      changes.email = email;
+    }
+    if (values.phone !== undefined) changes.phone = String(values.phone).trim() || null;
+    if (values.congregation_id !== undefined) changes.congregation_id = values.congregation_id || null;
+    if (values.status !== undefined) {
+      if (!['pending', 'active', 'suspended'].includes(values.status)) throw new Error('Statut de profil invalide.');
+      changes.status = values.status;
+    }
+    if (values.group_id !== undefined) changes.group_id = values.group_id || null;
+    if (!Object.keys(changes).length) throw new Error('Aucune modification à enregistrer.');
+    const { data, error } = await client.from('profiles').update(changes).eq('id', profileId).select('*').maybeSingle();
+    if (error) throw error;
+    if (!data) throw new Error('Profil introuvable ou modification refusée.');
+    return data;
+  }
+
+  async function deleteProfile(profileId) {
+    if (!canManageCongregations()) throw new Error('Accès réservé aux administrateurs techniques.');
+    if (!profileId) throw new Error('Profil introuvable.');
+    const { data, error } = await client.from('profiles').delete().eq('id', profileId).select('id').maybeSingle();
+    if (error) throw error;
+    if (!data) throw new Error('Profil introuvable ou suppression refusée.');
+    return data;
   }
 
   async function assignRole(profileId, roleId) {
@@ -1115,11 +1457,17 @@
     saveState,
     loadData,
     getProfile,
+    getFunctionRoles,
     canManageRoles,
     canAssignElevatedRoles,
     canManageMembers,
+    canAddMembers,
+    canEditMembers,
+    canDeleteMembers,
     canPublishAssemblyContent,
     canManageAssignments,
+    canManageMeetingAssignments,
+    canManageFunctionEntries,
     canManageCongregations,
     canManageUsers,
     canManageAllUsers,
@@ -1131,6 +1479,21 @@
     saveCongregation,
     listPendingProfiles,
     assignPendingProfile,
+    saveMember,
+    deleteMember,
+    listFunctionEntries,
+    saveFunctionEntry,
+    deleteFunctionEntry,
+    listPreachingReports,
+    savePreachingReport,
+    deletePreachingReport,
+    listNotifications,
+    markNotificationRead,
+    listMeetingAssignments,
+    saveMeetingAssignment,
+    deleteMeetingAssignment,
+    adminUpdateProfile,
+    deleteProfile,
     createUser,
     updateUser,
     deleteUser,

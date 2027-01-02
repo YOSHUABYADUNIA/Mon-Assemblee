@@ -10,17 +10,31 @@ Exécuter ces scénarios sur un projet Supabase de test avec deux congrégations
 - Un nom absent, inconnu ou correspondant à plusieurs assemblées actives laisse le profil `pending`.
 - Un code de congrégation inconnu ne déclenche pas le rattachement par nom.
 - Un utilisateur ne peut pas choisir `LOCAL_ADMIN`, `TECHNICAL_ADMIN` ou un autre rôle élevé dans les métadonnées de son compte.
+- L’administrateur technique peut lire, ajouter, modifier et supprimer les profils et fiches membres de toutes les assemblées, sous réserve des protections des comptes privilégiés.
+- Le coordinateur COBE et le secrétaire peuvent ajouter, modifier et supprimer les fiches membres de leur assemblée active uniquement.
+- Le coordinateur COBE et le secrétaire ne peuvent pas modifier les membres d’une autre assemblée ni gérer les profils ou les comptes Auth.
+- L’administrateur technique ne peut pas modifier ou supprimer son propre compte, un compte `TECHNICAL_ADMIN`, un compte `LOCAL_ADMIN` ou un administrateur de plateforme actif.
+
+## Rapports et attributions de programme
+
+- Les anciens peuvent ajouter tous les membres de leur assemblée, avec adresse, date de naissance et date de baptême, mais ne peuvent pas modifier ou supprimer ces fiches.
+- Les proclamateurs et assistants ministériels lisent les membres de leur assemblée sans pouvoir ajouter d’autres fiches.
+- Les fonctions `ACCUEIL`, `SONORISATION`, `PROPRETE_SALLE`, `PUBLICATIONS` et `COMPTABLE` sont attribuées via `member_functions` et ne donnent pas le droit d’ajouter des membres.
+- Les entrées `assistant_function_entries` sont lisibles et modifiables par l’assistant de la fonction, les responsables autorisés de la même assemblée et le secrétaire pour les publications/comptabilité ; une autre assemblée reste interdite.
+- Un rapport de prédication ne peut être créé que pour son propre compte ; les heures sont de 30, 50, 100 ou 100 selon le rôle de pionnier.
+- L’envoi d’un rapport crée une notification pour les secrétaires actifs de l’assemblée.
+- Le coordinateur COBE et le responsable VCM gèrent les attributions semaine/week-end de leur assemblée ; le destinataire reçoit une notification directe et aucun accès à une autre assemblée n’est accordé.
 
 ## Isolation et rôles
 
 - Un utilisateur de congrégation A ne lit ni ne modifie aucune donnée de congrégation B.
-- Un proclamateur lit ses données personnelles, les publications et avis de l’assemblée et son territoire assigné, mais ne peut pas insérer de fiches membres ; les actions de gestion sont masquées dans l’interface.
+- Un proclamateur lit les membres de son assemblée, les publications et avis, son territoire assigné et peut envoyer son propre rapport de prédication ; il ne peut pas ajouter d’autres fiches membres.
 - La création automatique de la fiche membre liée à un nouveau compte reste assurée par le trigger, sans donner à ce compte le droit d’ajouter d’autres membres.
 - Un surveillant de groupe accède aux membres, rapports et tâches de son groupe, mais pas à un autre groupe.
 - Un surveillant du territoire lit les membres pour attribuer les territoires et gère les territoires, mais ne modifie pas les fiches membres ou les rapports des autres.
-- Le secrétaire lit tous les membres et rapports, gère les rapports et ne modifie pas les tâches des autres.
+- Le secrétaire gère les membres de son assemblée (ajout, modification, suppression), lit les rapports et ne modifie pas les tâches des autres.
 - Les anciens lisent les données élargies et gèrent les tâches.
-- Le coordinateur COBE gère les fonctions, les rôles avec adjoints et les attributions de prédication de sa congrégation, sans accès à une autre congrégation.
+- Le coordinateur COBE gère les membres de sa congrégation (ajout, modification, suppression), les fonctions, les rôles avec adjoints et les attributions de prédication, sans accès à une autre congrégation.
 - Le coordinateur COBE ne lit pas les données d’une autre congrégation et ne modifie pas un compte privilégié.
 - L’administrateur local gère les profils et les données principales de sa congrégation.
 - L’administrateur technique gère les utilisateurs, les assemblées de la plateforme et l’attribution des coordinateurs COBE, sans congrégation, groupe ou fiche membre d’assemblée.

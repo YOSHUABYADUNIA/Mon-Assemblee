@@ -1991,6 +1991,10 @@
         const manageUsers = canManageAssemblyUsers();
         return `
           <div class="role-member-banner">
+            <span><strong>${esc(roleLabel)}</strong> : ${canManageAssemblyMembers() ? 'vous pouvez gérer les membres selon vos droits.' : 'vous pouvez consulter les informations autorisées.'}</span>
+            <div class="flex gap-2">
+              <button class="btn btn-secondary btn-sm" data-action="view-members">Voir (${state.members.length})</button>
+              ${canAddAssemblyMembers() ? `<button class="btn btn-primary btn-sm" data-action="add-member">+ Ajouter membre</button>` : ''}
             <span><strong>${esc(roleLabel)}</strong> : ${manageMembers || manageUsers ? 'vous pouvez ajouter, modifier ou supprimer les membres de votre assemblée.' : 'vous pouvez consulter les informations autorisées.'}</span>
             <div class="flex gap-2" style="flex-wrap:wrap;">
               <button class="btn btn-secondary btn-sm" data-action="view-members">Membres (${state.members.length})</button>
@@ -2041,20 +2045,22 @@
               <div class="item-row-top">
                 <div>
                   <div class="item-title">${esc(m.name)}</div>
-                  <div class="item-sub">${esc(m.group || 'Sans groupe')} ${m.phone ? '• ' + esc(m.phone) : ''}</div>
+                  <div class="item-sub">${esc(m.group || 'Sans groupe')} ${m.phone ? '• ' + esc(m.phone) : ''} ${m.address ? '• ' + esc(m.address) : ''}</div>
                 </div>
                 <div class="flex gap-1">
-                  <button class="btn btn-secondary btn-icon btn-sm" data-edit-member="${esc(m.id)}" title="Modifier">
+                  ${canEditAssemblyMembers() ? `<button class="btn btn-secondary btn-icon btn-sm" data-edit-member="${esc(m.id)}" title="Modifier">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-                  </button>
-                  <button class="btn btn-danger btn-icon btn-sm" data-del-member="${esc(m.id)}" title="Supprimer">
+                  </button>` : ''}
+                  ${canDeleteAssemblyMembers() ? `<button class="btn btn-danger btn-icon btn-sm" data-del-member="${esc(m.id)}" title="Supprimer">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
-                  </button>
+                  </button>` : ''}
                 </div>
               </div>
               <div class="flex items-center gap-2" style="flex-wrap:wrap;">
                 <span class="badge badge-primary">${esc(m.role)}</span>
                 <span class="badge badge-neutral">${m.gender === 'F' ? 'Sœur' : 'Frère'}</span>
+                ${m.birth_date ? `<span class="badge badge-neutral">Naissance : ${esc(m.birth_date)}</span>` : ''}
+                ${m.baptism_date ? `<span class="badge badge-neutral">Baptême : ${esc(m.baptism_date)}</span>` : ''}
                 ${m.notes ? `<span class="text-sm text-muted">${esc(m.notes)}</span>` : ''}
               </div>
             </div>
@@ -2097,6 +2103,19 @@
             b.addEventListener('click', () => {
               const mem = getMember(b.dataset.delMember);
               if (!mem) return;
+              confirmDialog('Supprimer ce membre ?', `Voulez-vous supprimer « ${mem.name} » ?`, async () => {
+                if (currentSupabaseProfile() && window.SupabaseApp && window.SupabaseApp.deleteMember) {
+                  try {
+                    await window.SupabaseApp.deleteMember(mem.id);
+                    await window.SupabaseApp.loadData();
+                    toast('Membre supprimé.', 'success');
+                    renderCurrentPage();
+                    openMembersListModal();
+                  } catch (error) {
+                    toast(error.message || 'Impossible de supprimer le membre.', 'error');
+                  }
+                  return;
+                }
               confirmDialog(
                 'Supprimer ce membre ?',
                 currentSupabaseProfile()
@@ -2115,19 +2134,39 @@
         renderList();
       }
 
+      async function openMemberFormModal(memberId) {
+        const profile = currentSupabaseProfile();
+        if (profile && ((memberId && !canEditAssemblyMembers()) || (!memberId && !canAddAssemblyMembers()))) {
+          toast(memberId ? 'Vous ne pouvez pas modifier ce membre.' : 'Vous ne pouvez pas ajouter de membres.', 'error');
       function openMemberFormModal(memberId) {
         if (!memberId && currentSupabaseProfile() && !canManageAssemblyMembers()) {
           toast('Votre rôle ne permet pas d’ajouter de membres.', 'error');
           return;
         }
         const existing = memberId ? getMember(memberId) : null;
-        const m = existing || { name: '', gender: 'H', role: 'Proclamateur', group: 'Groupe 1', phone: '', notes: '' };
+        const m = existing || { name: '', gender: 'H', role: 'Proclamateur', group: 'Groupe 1', phone: '', address: '', birth_date: '', baptism_date: '', notes: '' };
+        let congregations = [];
+        if (profile && window.SupabaseApp && window.SupabaseApp.canManageCongregations()) {
+          try {
+            congregations = await window.SupabaseApp.listCongregations();
+          } catch (error) {
+            toast(error.message || 'Impossible de charger les assemblées.', 'error');
+            return;
+          }
+        }
         const body = `
           <div class="form-grid cols-2">
             <div class="form-group" style="grid-column: 1 / -1;">
               <label for="mfName">Nom complet *</label>
               <input type="text" id="mfName" value="${esc(m.name)}" placeholder="Ex. Pierre Ndayishimiye" />
             </div>
+            ${profile && window.SupabaseApp && window.SupabaseApp.canManageCongregations() ? `
+            <div class="form-group" style="grid-column: 1 / -1;">
+              <label for="mfCongregation">Assemblée *</label>
+              <select id="mfCongregation">
+                ${congregations.filter(item => item.status === 'active').map(item => `<option value="${esc(item.id)}" ${existing && existing.congregation_id === item.id ? 'selected' : ''}>${esc(item.name)}</option>`).join('')}
+              </select>
+            </div>` : ''}
             <div class="form-group">
               <label for="mfGender">Frère / Sœur</label>
               <select id="mfGender">
@@ -2146,6 +2185,18 @@
               <input type="tel" id="mfPhone" value="${esc(m.phone)}" placeholder="+257 79 ..." />
             </div>
             <div class="form-group" style="grid-column: 1 / -1;">
+              <label for="mfAddress">Adresse</label>
+              <input type="text" id="mfAddress" value="${esc(m.address || '')}" placeholder="Adresse du membre" />
+            </div>
+            <div class="form-group">
+              <label for="mfBirthDate">Date de naissance</label>
+              <input type="date" id="mfBirthDate" value="${esc(m.birth_date || '')}" />
+            </div>
+            <div class="form-group">
+              <label for="mfBaptismDate">Date de baptême</label>
+              <input type="date" id="mfBaptismDate" value="${esc(m.baptism_date || '')}" />
+            </div>
+            <div class="form-group" style="grid-column: 1 / -1;">
               <label for="mfNotes">Notes / Responsabilités</label>
               <textarea id="mfNotes" placeholder="Notes administratives...">${esc(m.notes)}</textarea>
             </div>
@@ -2158,17 +2209,39 @@
            <button class="btn btn-primary" id="mfSave">${existing ? 'Enregistrer' : 'Ajouter'}</button>`
         );
         document.getElementById('mfCancel').addEventListener('click', closeModal);
-        document.getElementById('mfSave').addEventListener('click', () => {
+        document.getElementById('mfSave').addEventListener('click', async () => {
           const name = document.getElementById('mfName').value.trim();
           if (!name) { toast('Veuillez saisir le nom complet.', 'error'); return; }
+          const congregationSelect = document.getElementById('mfCongregation');
+          const payload = {
           const payload = Object.assign({}, existing || {}, {
             id: existing ? existing.id : uid('m'),
+            congregation_id: congregationSelect ? congregationSelect.value : (profile ? profile.congregation_id : null),
             name,
             gender: document.getElementById('mfGender').value,
             role: existing ? existing.role : 'Proclamateur',
             group: document.getElementById('mfGroup').value,
             phone: document.getElementById('mfPhone').value.trim(),
+            address: document.getElementById('mfAddress').value.trim(),
+            birth_date: document.getElementById('mfBirthDate').value || null,
+            baptism_date: document.getElementById('mfBaptismDate').value || null,
             notes: document.getElementById('mfNotes').value.trim()
+          };
+          if (profile && window.SupabaseApp && window.SupabaseApp.saveMember) {
+            const saveButton = document.getElementById('mfSave');
+            try {
+              saveButton.disabled = true;
+              await window.SupabaseApp.saveMember(existing ? existing.id : null, payload);
+              await window.SupabaseApp.loadData();
+              toast(existing ? 'Membre mis à jour.' : 'Membre ajouté à l’assemblée.', 'success');
+              closeModal();
+              renderCurrentPage();
+            } catch (error) {
+              toast(error.message || 'Impossible d’enregistrer le membre.', 'error');
+              saveButton.disabled = false;
+            }
+            return;
+          }
           });
           if (existing) {
             const idx = state.members.findIndex(x => x.id === existing.id);
@@ -2202,6 +2275,22 @@
         return Boolean(window.SupabaseApp && window.SupabaseApp.canManageMembers && window.SupabaseApp.canManageMembers());
       }
 
+      function canAddAssemblyMembers() {
+        const profile = currentSupabaseProfile();
+        if (!profile) return true;
+        return Boolean(window.SupabaseApp && window.SupabaseApp.canAddMembers && window.SupabaseApp.canAddMembers());
+      }
+
+      function canEditAssemblyMembers() {
+        const profile = currentSupabaseProfile();
+        if (!profile) return true;
+        return Boolean(window.SupabaseApp && window.SupabaseApp.canEditMembers && window.SupabaseApp.canEditMembers());
+      }
+
+      function canDeleteAssemblyMembers() {
+        const profile = currentSupabaseProfile();
+        if (!profile) return true;
+        return Boolean(window.SupabaseApp && window.SupabaseApp.canDeleteMembers && window.SupabaseApp.canDeleteMembers());
       function canManageAssemblyUsers() {
         const profile = currentSupabaseProfile();
         return Boolean(profile && window.SupabaseApp && window.SupabaseApp.canManageUsers && window.SupabaseApp.canManageUsers());
@@ -2247,7 +2336,21 @@
         const canManageRoles = Boolean(window.SupabaseApp && window.SupabaseApp.canManageRoles && window.SupabaseApp.canManageRoles());
         const canPublish = canPublishAssembly();
         const canManageAssignments = Boolean(window.SupabaseApp && window.SupabaseApp.canManageAssignments && window.SupabaseApp.canManageAssignments());
+        const canManageMeetingAssignments = Boolean(window.SupabaseApp && window.SupabaseApp.canManageMeetingAssignments && window.SupabaseApp.canManageMeetingAssignments());
         const canManageCongregations = Boolean(window.SupabaseApp && window.SupabaseApp.canManageCongregations && window.SupabaseApp.canManageCongregations());
+        const functionRoles = window.SupabaseApp && window.SupabaseApp.getFunctionRoles ? window.SupabaseApp.getFunctionRoles() : [];
+        const functionDescriptions = {
+          ACCUEIL: 'Accueil, rangers/couloirs, comptage de l’assistance et sécurité.',
+          SONORISATION: 'Fonic, projecteur, estrade et rangers.',
+          PROPRETE_SALLE: 'Programmation des groupes pour la propreté de la salle du Royaume.',
+          PUBLICATIONS: 'Demandes de publication, état des stocks et distribution.',
+          COMPTABLE: 'Opérations comptables, contributions et écritures.',
+          ASSISTANT_MINISTERIEL: 'Assistant ministériel.'
+        };
+        const functionLabels = {
+          ACCUEIL: 'Accueil', SONORISATION: 'Sonorisation', PROPRETE_SALLE: 'Propreté de la salle',
+          PUBLICATIONS: 'Publications', COMPTABLE: 'Comptabilité', ASSISTANT_MINISTERIEL: 'Assistant ministériel'
+        };
         const canManageUsers = Boolean(window.SupabaseApp && window.SupabaseApp.canManageUsers && window.SupabaseApp.canManageUsers());
         const canManageAllUsers = Boolean(window.SupabaseApp && window.SupabaseApp.canManageAllUsers && window.SupabaseApp.canManageAllUsers());
         const publications = (state.assemblyPublications || []).slice().sort((a, b) => String(b.publishedAt || '').localeCompare(String(a.publishedAt || '')));
@@ -2402,6 +2505,30 @@
             <div class="item-list">${requestHtml}</div>
           </div>
 
+          <div class="card mb-3">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">Mes fonctions ministérielles</h3>
+                <p class="card-desc">Les fonctions attribuées à votre fiche membre déterminent les espaces auxquels vous avez accès.</p>
+              </div>
+            </div>
+            ${functionRoles.length ? `<div class="item-list">${functionRoles.map(role => `<div class="item-row"><div class="item-row-top"><div><div class="item-title">${esc(functionLabels[role] || role)}</div><div class="text-sm text-muted">${esc(functionDescriptions[role] || 'Fonction attribuée')}</div></div>${window.SupabaseApp && window.SupabaseApp.canManageFunctionEntries && window.SupabaseApp.canManageFunctionEntries(role) ? `<button class="btn btn-secondary btn-sm" data-function-module="${esc(role)}">Ouvrir</button>` : ''}</div></div>`).join('')}</div>` : '<p class="text-sm text-muted">Aucune fonction ministérielle attribuée pour le moment.</p>'}
+          </div>
+
+          <div class="card mb-3">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">Rapports et attributions</h3>
+                <p class="card-desc">Envoyez votre rapport de prédication, consultez vos notifications et gérez les programmes attribués individuellement.</p>
+              </div>
+            </div>
+            <div class="flex gap-2" style="flex-wrap:wrap;">
+              <button class="btn btn-secondary btn-sm" id="btnPreachingReports">Rapports de prédication</button>
+              <button class="btn btn-secondary btn-sm" id="btnNotifications">Notifications</button>
+              ${canManageMeetingAssignments ? `<button class="btn btn-primary btn-sm" id="btnMeetingAssignments">Attributions semaine / week-end</button>` : ''}
+            </div>
+          </div>
+
           ${canManageCongregations ? `<div class="card mb-3">
             <div class="card-header">
               <div>
@@ -2490,6 +2617,15 @@
         if (pendingMembersButton) pendingMembersButton.addEventListener('click', openPendingMembersModal);
         const assignmentsButton = document.getElementById('btnManageAssignments');
         if (assignmentsButton) assignmentsButton.addEventListener('click', openAssignmentManagerModal);
+        const preachingReportsButton = document.getElementById('btnPreachingReports');
+        if (preachingReportsButton) preachingReportsButton.addEventListener('click', openPreachingReportsModal);
+        const notificationsButton = document.getElementById('btnNotifications');
+        if (notificationsButton) notificationsButton.addEventListener('click', openNotificationsModal);
+        const meetingAssignmentsButton = document.getElementById('btnMeetingAssignments');
+        if (meetingAssignmentsButton) meetingAssignmentsButton.addEventListener('click', openMeetingAssignmentsModal);
+        el.querySelectorAll('[data-function-module]').forEach(button => {
+          button.addEventListener('click', () => openFunctionEntriesModal(button.dataset.functionModule));
+        });
         const manageButton = document.getElementById('btnManageRoles');
         if (manageButton) manageButton.addEventListener('click', openRoleManagementModal);
       }
@@ -3293,6 +3429,11 @@
           const elevatedRoles = ['COBE_COORDINATOR', 'LOCAL_ADMIN', 'TECHNICAL_ADMIN'];
           const accessRoleIds = ['PROCLAIMER', 'GROUP_OVERSEER', 'SERVICE_OVERSEER', 'SECRETARY', 'COBE', 'COBE_COORDINATOR', 'LOCAL_ADMIN', 'VCM_COORDINATOR', 'TECHNICAL_ADMIN'];
           const technical = window.SupabaseApp.canAssignElevatedRoles();
+          const adminProfiles = window.SupabaseApp.canManageCongregations();
+          const assignableRoles = roles.filter(role => accessRoleIds.includes(role.id) && (technical ? role.id === 'COBE_COORDINATOR' : !elevatedRoles.includes(role.id)));
+          const rows = profiles.map(item => {
+            const locked = item.id === profile.id || item.role_id === 'TECHNICAL_ADMIN' || (!technical && elevatedRoles.includes(item.role_id));
+            const adminManaged = adminProfiles && item.id !== profile.id && !['TECHNICAL_ADMIN', 'LOCAL_ADMIN'].includes(item.role_id);
           const assignableRoles = roles.filter(role => accessRoleIds.includes(role.id) && (technical || !elevatedRoles.includes(role.id)));
           const rows = profiles.map(item => {
             const locked = item.id === profile.id || (!technical && elevatedRoles.includes(item.role_id));
@@ -3304,7 +3445,7 @@
               <td><strong>${esc(item.full_name || 'Sans nom')}</strong><div class="text-sm text-muted">${esc(item.email || '')}</div></td>
               <td>${esc(currentRoleLabel(item.role_id))}<div class="text-sm text-muted">${esc(item.status || '')}</div></td>
               <td><select data-role-profile="${esc(item.id)}" ${locked ? 'disabled' : ''}><option value="">— Choisir —</option>${options}</select></td>
-              <td><button class="btn btn-primary btn-sm" data-save-role="${esc(item.id)}" ${locked ? 'disabled' : ''}>Enregistrer</button></td>
+              <td><button class="btn btn-primary btn-sm" data-save-role="${esc(item.id)}" ${locked ? 'disabled' : ''}>Enregistrer</button>${adminManaged ? `<button class="btn btn-secondary btn-sm" data-edit-profile="${esc(item.id)}">Modifier</button><button class="btn btn-danger btn-sm" data-delete-profile="${esc(item.id)}">Supprimer</button>` : ''}</td>
             </tr>`;
           }).join('');
           openModal(
@@ -3333,10 +3474,424 @@
               }
             });
           });
+          modalBody.querySelectorAll('[data-edit-profile]').forEach(button => {
+            button.addEventListener('click', () => {
+              openAdminProfileModal(profiles.find(item => item.id === button.dataset.editProfile));
+            });
+          });
+          modalBody.querySelectorAll('[data-delete-profile]').forEach(button => {
+            button.addEventListener('click', () => {
+              const target = profiles.find(item => item.id === button.dataset.deleteProfile);
+              if (!target) return;
+              confirmDialog('Supprimer ce profil ?', `Supprimer le profil de « ${target.full_name || target.email || ''} » ? Le compte Auth ne sera pas supprimé.`, async () => {
+                try {
+                  await window.SupabaseApp.deleteProfile(target.id);
+                  toast('Profil supprimé.', 'success');
+                  await openRoleManagementModal();
+                } catch (error) {
+                  toast(error.message || 'Impossible de supprimer le profil.', 'error');
+                }
+              });
+            });
+          });
         } catch (error) {
           openModal('Attribution des rôles', `<p class="text-sm" style="color:var(--danger);">${esc(error.message || 'Chargement impossible.')}</p>`, '<button class="btn btn-secondary" id="roleErrorClose">Fermer</button>');
           document.getElementById('roleErrorClose').addEventListener('click', closeModal);
         }
+      }
+
+      function openAdminProfileModal(item) {
+        if (!item) return;
+        const body = `
+          <div class="form-grid">
+            <div class="form-group"><label for="adminProfileName">Nom complet *</label><input type="text" id="adminProfileName" value="${esc(item.full_name || '')}" /></div>
+            <div class="form-group"><label for="adminProfileEmail">E-mail *</label><input type="email" id="adminProfileEmail" value="${esc(item.email || '')}" /></div>
+            <div class="form-group"><label for="adminProfilePhone">Téléphone</label><input type="tel" id="adminProfilePhone" value="${esc(item.phone || '')}" /></div>
+          </div>
+          <p class="text-sm text-muted">Cette action modifie le profil applicatif, pas le compte de connexion Auth.</p>`;
+        openModal(
+          'Modifier le profil',
+          body,
+          '<button class="btn btn-secondary" id="adminProfileCancel">Annuler</button><button class="btn btn-primary" id="adminProfileSave">Enregistrer</button>'
+        );
+        document.getElementById('adminProfileCancel').addEventListener('click', closeModal);
+        document.getElementById('adminProfileSave').addEventListener('click', async () => {
+          const saveButton = document.getElementById('adminProfileSave');
+          try {
+            saveButton.disabled = true;
+            await window.SupabaseApp.adminUpdateProfile(item.id, {
+              full_name: document.getElementById('adminProfileName').value,
+              email: document.getElementById('adminProfileEmail').value,
+              phone: document.getElementById('adminProfilePhone').value
+            });
+            toast('Profil mis à jour.', 'success');
+            await openRoleManagementModal();
+          } catch (error) {
+            toast(error.message || 'Impossible de modifier le profil.', 'error');
+            saveButton.disabled = false;
+          }
+        });
+      }
+
+      function pioneerRoleLabel(role) {
+        return ({
+          PIONNIER_AUXILIAIRE: 'Pionnier auxiliaire (30 h)',
+          PIONNIER_PERMANENT: 'Pionnier permanent (50 h)',
+          PIONNIER_SPECIAL: 'Pionnier spécial (100 h)',
+          MISSIONNAIRE: 'Missionnaire (100 h)'
+        })[role] || '';
+      }
+
+      async function openPreachingReportsModal() {
+        const profile = currentSupabaseProfile();
+        if (!profile || !window.SupabaseApp) {
+          toast('Connectez-vous pour gérer les rapports de prédication.', 'error');
+          return;
+        }
+        openModal('Rapports de prédication', '<p>Chargement des rapports…</p>', '<button class="btn btn-secondary" id="prLoadingClose">Fermer</button>');
+        document.getElementById('prLoadingClose').addEventListener('click', closeModal);
+        try {
+          const reports = await window.SupabaseApp.listPreachingReports();
+          const rows = reports.map(report => {
+            const member = state.members.find(item => item.user_id === report.owner_user_id);
+            const canEdit = report.owner_user_id === profile.id || ['SECRETARY', 'COBE_COORDINATOR', 'LOCAL_ADMIN', 'TECHNICAL_ADMIN'].includes(profile.role_id);
+            return `<div class="item-row">
+              <div class="item-row-top">
+                <div>
+                  <div class="item-title">${esc(member ? member.name : 'Rapport de prédication')}</div>
+                  <div class="item-sub">${esc(report.report_date)} • ${esc(pioneerRoleLabel(report.pioneer_role) || 'Activité libre')} • ${esc(report.hours)} h</div>
+                </div>
+                ${canEdit ? `<div class="flex gap-1"><button class="btn btn-secondary btn-sm" data-edit-preaching-report="${esc(report.id)}">Modifier</button><button class="btn btn-danger btn-sm" data-del-preaching-report="${esc(report.id)}">Supprimer</button></div>` : ''}
+              </div>
+              <div class="text-sm" style="white-space:pre-wrap;">${esc(report.content)}</div>
+              <div class="text-sm text-muted mt-2">${esc(report.status)}</div>
+            </div>`;
+          }).join('');
+          openModal(
+            'Rapports de prédication',
+            `<div class="item-list">${rows || '<div class="empty-state"><strong>Aucun rapport</strong>Créez votre premier rapport de prédication.</div>'}</div>`,
+            '<button class="btn btn-secondary" id="prClose">Fermer</button><button class="btn btn-primary" id="prNew">+ Nouveau rapport</button>'
+          );
+          document.getElementById('prClose').addEventListener('click', closeModal);
+          document.getElementById('prNew').addEventListener('click', () => openPreachingReportFormModal(null));
+          modalBody.querySelectorAll('[data-edit-preaching-report]').forEach(button => {
+            button.addEventListener('click', () => openPreachingReportFormModal(reports.find(item => item.id === button.dataset.editPreachingReport)));
+          });
+          modalBody.querySelectorAll('[data-del-preaching-report]').forEach(button => {
+            button.addEventListener('click', () => {
+              const report = reports.find(item => item.id === button.dataset.delPreachingReport);
+              if (!report) return;
+              confirmDialog('Supprimer ce rapport ?', 'Le rapport de prédication sera supprimé.', async () => {
+                try {
+                  await window.SupabaseApp.deletePreachingReport(report.id);
+                  toast('Rapport supprimé.', 'success');
+                  await openPreachingReportsModal();
+                } catch (error) {
+                  toast(error.message || 'Impossible de supprimer le rapport.', 'error');
+                }
+              });
+            });
+          });
+        } catch (error) {
+          openModal('Rapports de prédication', `<p class="text-sm" style="color:var(--danger);">${esc(error.message || 'Chargement impossible.')}</p>`, '<button class="btn btn-secondary" id="prErrorClose">Fermer</button>');
+          document.getElementById('prErrorClose').addEventListener('click', closeModal);
+        }
+      }
+
+      function openPreachingReportFormModal(report) {
+        const current = report || { report_date: new Date().toISOString().slice(0, 10), pioneer_role: '', hours: 0, content: '', status: 'Envoyé' };
+        openModal(
+          report ? 'Modifier le rapport de prédication' : 'Nouveau rapport de prédication',
+          `<div class="form-grid cols-2">
+            <div class="form-group"><label for="prDate">Date *</label><input type="date" id="prDate" value="${esc(current.report_date)}" /></div>
+            <div class="form-group"><label for="prRole">Rôle de pionnier</label><select id="prRole"><option value="">Activité libre</option>${Object.entries({ PIONNIER_AUXILIAIRE: 'Pionnier auxiliaire (30 h)', PIONNIER_PERMANENT: 'Pionnier permanent (50 h)', PIONNIER_SPECIAL: 'Pionnier spécial (100 h)', MISSIONNAIRE: 'Missionnaire (100 h)' }).map(([id, label]) => `<option value="${id}" ${current.pioneer_role === id ? 'selected' : ''}>${label}</option>`).join('')}</select></div>
+            <div class="form-group"><label for="prHours">Heures</label><input type="number" id="prHours" min="0" step="0.5" value="${esc(current.hours)}" /></div>
+            <div class="form-group"><label for="prStatus">Statut</label><select id="prStatus"><option value="Brouillon" ${current.status === 'Brouillon' ? 'selected' : ''}>Brouillon</option><option value="Envoyé" ${current.status === 'Envoyé' ? 'selected' : ''}>Envoyé</option><option value="Lu" ${current.status === 'Lu' ? 'selected' : ''}>Lu</option></select></div>
+            <div class="form-group" style="grid-column:1/-1;"><label for="prContent">Rapport *</label><textarea id="prContent">${esc(current.content)}</textarea></div>
+          </div>`,
+          '<button class="btn btn-secondary" id="prFormCancel">Annuler</button><button class="btn btn-primary" id="prFormSave">Enregistrer et envoyer</button>'
+        );
+        const roleSelect = document.getElementById('prRole');
+        const hoursInput = document.getElementById('prHours');
+        const syncHours = (resetHours) => {
+          const hours = { PIONNIER_AUXILIAIRE: 30, PIONNIER_PERMANENT: 50, PIONNIER_SPECIAL: 100, MISSIONNAIRE: 100 };
+          if (roleSelect.value) {
+            hoursInput.value = hours[roleSelect.value];
+            hoursInput.readOnly = true;
+          } else {
+            hoursInput.readOnly = false;
+            if (resetHours) hoursInput.value = 0;
+          }
+        };
+        roleSelect.addEventListener('change', () => syncHours(true));
+        syncHours(false);
+        document.getElementById('prFormCancel').addEventListener('click', closeModal);
+        document.getElementById('prFormSave').addEventListener('click', async () => {
+          const saveButton = document.getElementById('prFormSave');
+          try {
+            saveButton.disabled = true;
+            await window.SupabaseApp.savePreachingReport({
+              id: report ? report.id : undefined,
+              report_date: document.getElementById('prDate').value,
+              pioneer_role: roleSelect.value || null,
+              hours: Number(hoursInput.value) || 0,
+              content: document.getElementById('prContent').value,
+              status: document.getElementById('prStatus').value
+            });
+            toast('Rapport enregistré et transmis au secrétaire.', 'success');
+            await openPreachingReportsModal();
+          } catch (error) {
+            toast(error.message || 'Impossible d’enregistrer le rapport.', 'error');
+            saveButton.disabled = false;
+          }
+        });
+      }
+
+      async function openNotificationsModal() {
+        if (!currentSupabaseProfile() || !window.SupabaseApp) {
+          toast('Connectez-vous pour consulter vos notifications.', 'error');
+          return;
+        }
+        openModal('Notifications', '<p>Chargement des notifications…</p>', '<button class="btn btn-secondary" id="ntLoadingClose">Fermer</button>');
+        document.getElementById('ntLoadingClose').addEventListener('click', closeModal);
+        try {
+          const notifications = await window.SupabaseApp.listNotifications();
+          const rows = notifications.map(item => `<div class="item-row">
+            <div class="item-row-top">
+              <div><div class="item-title">${esc(item.title)}</div><div class="item-sub">${esc(item.body)} • ${esc(item.created_at)}</div></div>
+              ${item.is_read ? '<span class="badge badge-neutral">Lu</span>' : `<button class="btn btn-secondary btn-sm" data-notification-read="${esc(item.id)}">Marquer comme lu</button>`}
+            </div>
+          </div>`).join('');
+          openModal('Notifications', `<div class="item-list">${rows || '<div class="empty-state"><strong>Aucune notification</strong>Vous êtes à jour.</div>'}</div>`, '<button class="btn btn-secondary" id="ntClose">Fermer</button>');
+          document.getElementById('ntClose').addEventListener('click', closeModal);
+          modalBody.querySelectorAll('[data-notification-read]').forEach(button => {
+            button.addEventListener('click', async () => {
+              try {
+                await window.SupabaseApp.markNotificationRead(button.dataset.notificationRead);
+                await openNotificationsModal();
+              } catch (error) {
+                toast(error.message || 'Impossible de mettre à jour la notification.', 'error');
+              }
+            });
+          });
+        } catch (error) {
+          openModal('Notifications', `<p class="text-sm" style="color:var(--danger);">${esc(error.message || 'Chargement impossible.')}</p>`, '<button class="btn btn-secondary" id="ntErrorClose">Fermer</button>');
+          document.getElementById('ntErrorClose').addEventListener('click', closeModal);
+        }
+      }
+
+      async function openMeetingAssignmentsModal() {
+        const profile = currentSupabaseProfile();
+        if (!profile || !window.SupabaseApp.canManageMeetingAssignments()) {
+          toast('Accès réservé au coordinateur COBE, au responsable VCM ou à l’administrateur local.', 'error');
+          return;
+        }
+        openModal('Attributions des programmes', '<p>Chargement des attributions…</p>', '<button class="btn btn-secondary" id="maLoadingClose">Fermer</button>');
+        document.getElementById('maLoadingClose').addEventListener('click', closeModal);
+        try {
+          const assignments = await window.SupabaseApp.listMeetingAssignments();
+          const rows = assignments.map(item => `<div class="item-row">
+            <div class="item-row-top">
+              <div><div class="item-title">${esc(item.title)}</div><div class="item-sub">${esc(item.week_start)} • ${esc(item.session)} • ${esc(getMemberName(item.member_id))}</div></div>
+              <div class="flex gap-1"><button class="btn btn-secondary btn-sm" data-edit-meeting-assignment="${esc(item.id)}">Modifier</button><button class="btn btn-danger btn-sm" data-del-meeting-assignment="${esc(item.id)}">Supprimer</button></div>
+            </div>
+            ${item.notes ? `<div class="text-sm text-muted">${esc(item.notes)}</div>` : ''}
+          </div>`).join('');
+          openModal(
+            'Attributions des programmes',
+            `<div class="item-list">${rows || '<div class="empty-state"><strong>Aucune attribution</strong>Créez une attribution individuelle pour un proclamateur.</div>'}</div>`,
+            '<button class="btn btn-secondary" id="maClose">Fermer</button><button class="btn btn-primary" id="maNew">+ Nouvelle attribution</button>'
+          );
+          document.getElementById('maClose').addEventListener('click', closeModal);
+          document.getElementById('maNew').addEventListener('click', () => openMeetingAssignmentFormModal(null));
+          modalBody.querySelectorAll('[data-edit-meeting-assignment]').forEach(button => {
+            button.addEventListener('click', () => openMeetingAssignmentFormModal(assignments.find(item => item.id === button.dataset.editMeetingAssignment)));
+          });
+          modalBody.querySelectorAll('[data-del-meeting-assignment]').forEach(button => {
+            button.addEventListener('click', () => {
+              const assignment = assignments.find(item => item.id === button.dataset.delMeetingAssignment);
+              if (!assignment) return;
+              confirmDialog('Supprimer cette attribution ?', 'La notification associée restera dans l’historique.', async () => {
+                try {
+                  await window.SupabaseApp.deleteMeetingAssignment(assignment.id);
+                  toast('Attribution supprimée.', 'success');
+                  await openMeetingAssignmentsModal();
+                } catch (error) {
+                  toast(error.message || 'Impossible de supprimer l’attribution.', 'error');
+                }
+              });
+            });
+          });
+        } catch (error) {
+          openModal('Attributions des programmes', `<p class="text-sm" style="color:var(--danger);">${esc(error.message || 'Chargement impossible.')}</p>`, '<button class="btn btn-secondary" id="maErrorClose">Fermer</button>');
+          document.getElementById('maErrorClose').addEventListener('click', closeModal);
+        }
+      }
+
+      function openMeetingAssignmentFormModal(assignment) {
+        const current = assignment || { week_start: '', session: 'semaine', member_id: '', meeting_program_id: '', title: '', notes: '' };
+        const memberOptions = state.members.filter(member => member.user_id).map(member => `<option value="${esc(member.id)}" ${current.member_id === member.id ? 'selected' : ''}>${esc(member.name)} (${esc(member.role)})</option>`).join('');
+        const programOptions = state.weeks.map(week => `<option value="${esc(week.id)}" ${current.meeting_program_id === week.id ? 'selected' : ''}>${esc(week.label || week.date || week.id)}</option>`).join('');
+        openModal(
+          assignment ? 'Modifier l’attribution' : 'Nouvelle attribution de programme',
+          `<div class="form-grid cols-2">
+            <div class="form-group"><label for="maWeek">Semaine *</label><input type="date" id="maWeek" value="${esc(current.week_start)}" /></div>
+            <div class="form-group"><label for="maSession">Session</label><select id="maSession"><option value="semaine" ${current.session === 'semaine' ? 'selected' : ''}>Semaine</option><option value="week-end" ${current.session === 'week-end' ? 'selected' : ''}>Week-end</option></select></div>
+            <div class="form-group"><label for="maMember">Proclamateur *</label><select id="maMember"><option value="">— Choisir —</option>${memberOptions}</select></div>
+            <div class="form-group"><label for="maProgram">Programme lié</label><select id="maProgram"><option value="">— Sans programme lié —</option>${programOptions}</select></div>
+            <div class="form-group" style="grid-column:1/-1;"><label for="maTitle">Titre / partie *</label><input type="text" id="maTitle" value="${esc(current.title)}" /></div>
+            <div class="form-group" style="grid-column:1/-1;"><label for="maNotes">Consignes</label><textarea id="maNotes">${esc(current.notes || '')}</textarea></div>
+          </div>`,
+          '<button class="btn btn-secondary" id="maFormCancel">Annuler</button><button class="btn btn-primary" id="maFormSave">Attribuer et notifier</button>'
+        );
+        document.getElementById('maFormCancel').addEventListener('click', closeModal);
+        document.getElementById('maFormSave').addEventListener('click', async () => {
+          const saveButton = document.getElementById('maFormSave');
+          try {
+            saveButton.disabled = true;
+            await window.SupabaseApp.saveMeetingAssignment({
+              id: assignment ? assignment.id : undefined,
+              week_start: document.getElementById('maWeek').value,
+              session: document.getElementById('maSession').value,
+              member_id: document.getElementById('maMember').value,
+              meeting_program_id: document.getElementById('maProgram').value || null,
+              title: document.getElementById('maTitle').value,
+              notes: document.getElementById('maNotes').value
+            });
+            toast('Attribution enregistrée et notification envoyée.', 'success');
+            await openMeetingAssignmentsModal();
+          } catch (error) {
+            toast(error.message || 'Impossible d’enregistrer l’attribution.', 'error');
+            saveButton.disabled = false;
+          }
+        });
+      }
+
+      const FUNCTION_ENTRY_FIELDS = {
+        ACCUEIL: [
+          { id: 'Porte', label: 'Porte principale / grande porte' },
+          { id: 'Rangers', label: 'Rangers / couloirs' },
+          { id: 'Assistance', label: 'Nombre de personnes', type: 'number' },
+          { id: 'Securite', label: 'Sécurité' }
+        ],
+        SONORISATION: [
+          { id: 'Fonic', label: 'Fonic / micros' },
+          { id: 'Projecteur', label: 'Projecteur' },
+          { id: 'Estrade', label: 'Estrade' },
+          { id: 'Rangers', label: 'Rangers' }
+        ],
+        PROPRETE_SALLE: [
+          { id: 'Frequence', label: 'Fréquence (semaine / mois)' }
+        ],
+        PUBLICATIONS: [
+          { id: 'Demande', label: 'Demande de publication' },
+          { id: 'Stock', label: 'État des stocks', type: 'number' },
+          { id: 'Distribution', label: 'Distribution' }
+        ],
+        COMPTABLE: [
+          { id: 'Operation', label: 'Opération (recette / dépense)' },
+          { id: 'Montant', label: 'Montant', type: 'number' },
+          { id: 'Reference', label: 'Référence / écriture' }
+        ]
+      };
+
+      function functionEntryFieldsHtml(functionType, payload) {
+        return (FUNCTION_ENTRY_FIELDS[functionType] || []).map(field => `<div class="form-group"><label for="fe${field.id}">${esc(field.label)}</label><input type="${field.type || 'text'}" id="fe${field.id}" value="${esc(payload[field.id] !== undefined ? payload[field.id] : '')}" /></div>`).join('');
+      }
+
+      function readFunctionEntryPayload(functionType) {
+        const payload = {};
+        (FUNCTION_ENTRY_FIELDS[functionType] || []).forEach(field => {
+          const input = document.getElementById('fe' + field.id);
+          payload[field.id] = field.type === 'number' ? Number(input.value) || 0 : input.value.trim();
+        });
+        return payload;
+      }
+
+      async function openFunctionEntriesModal(functionType) {
+        const profile = currentSupabaseProfile();
+        if (!profile || !window.SupabaseApp.canManageFunctionEntries || !window.SupabaseApp.canManageFunctionEntries(functionType)) {
+          toast('Vous n’êtes pas autorisé à ouvrir ce module.', 'error');
+          return;
+        }
+        openModal('Module de fonction', '<p>Chargement des entrées…</p>', '<button class="btn btn-secondary" id="feLoadingClose">Fermer</button>');
+        document.getElementById('feLoadingClose').addEventListener('click', closeModal);
+        try {
+          const entries = await window.SupabaseApp.listFunctionEntries(functionType);
+          const rows = entries.map(item => `<div class="item-row">
+            <div class="item-row-top">
+              <div><div class="item-title">${esc(item.title)}</div><div class="item-sub">${esc(item.entry_date)} • ${esc(item.group_name || getMemberName(item.member_id) || '')} • ${esc(item.status)}</div></div>
+              <div class="flex gap-1"><button class="btn btn-secondary btn-sm" data-edit-function-entry="${esc(item.id)}">Modifier</button><button class="btn btn-danger btn-sm" data-del-function-entry="${esc(item.id)}">Supprimer</button></div>
+            </div>
+            <div class="text-sm text-muted">${esc(JSON.stringify(item.payload || {}))}</div>
+          </div>`).join('');
+          openModal(
+            'Module de fonction',
+            `<div class="item-list">${rows || '<div class="empty-state"><strong>Aucune entrée</strong>Créez la première entrée de ce module.</div>'}</div>`,
+            '<button class="btn btn-secondary" id="feClose">Fermer</button><button class="btn btn-primary" id="feNew">+ Nouvelle entrée</button>'
+          );
+          document.getElementById('feClose').addEventListener('click', closeModal);
+          document.getElementById('feNew').addEventListener('click', () => openFunctionEntryFormModal(functionType, null));
+          modalBody.querySelectorAll('[data-edit-function-entry]').forEach(button => {
+            button.addEventListener('click', () => openFunctionEntryFormModal(functionType, entries.find(item => item.id === button.dataset.editFunctionEntry)));
+          });
+          modalBody.querySelectorAll('[data-del-function-entry]').forEach(button => {
+            button.addEventListener('click', () => {
+              const entry = entries.find(item => item.id === button.dataset.delFunctionEntry);
+              if (!entry) return;
+              confirmDialog('Supprimer cette entrée ?', 'L’entrée du module sera supprimée.', async () => {
+                try {
+                  await window.SupabaseApp.deleteFunctionEntry(entry.id);
+                  toast('Entrée supprimée.', 'success');
+                  await openFunctionEntriesModal(functionType);
+                } catch (error) {
+                  toast(error.message || 'Impossible de supprimer l’entrée.', 'error');
+                }
+              });
+            });
+          });
+        } catch (error) {
+          openModal('Module de fonction', `<p class="text-sm" style="color:var(--danger);">${esc(error.message || 'Chargement impossible.')}</p>`, '<button class="btn btn-secondary" id="feErrorClose">Fermer</button>');
+          document.getElementById('feErrorClose').addEventListener('click', closeModal);
+        }
+      }
+
+      function openFunctionEntryFormModal(functionType, entry) {
+        const current = entry || { entry_date: new Date().toISOString().slice(0, 10), title: '', status: 'Programmé', member_id: '', group_name: '', payload: {} };
+        const memberField = ['ACCUEIL', 'SONORISATION'].includes(functionType) ? `<div class="form-group" style="grid-column:1/-1;"><label for="feMember">Responsable / membre</label><select id="feMember"><option value="">— Choisir —</option>${state.members.map(member => `<option value="${esc(member.id)}" ${current.member_id === member.id ? 'selected' : ''}>${esc(member.name)} (${esc(member.role)})</option>`).join('')}</select></div>` : '';
+        const groupField = functionType === 'PROPRETE_SALLE' ? `<div class="form-group" style="grid-column:1/-1;"><label for="feGroup">Groupe de prédication</label><input type="text" id="feGroup" value="${esc(current.group_name || '')}" /></div>` : '';
+        openModal(
+          'Nouvelle entrée du module',
+          `<div class="form-grid cols-2">
+            <div class="form-group"><label for="feDate">Date *</label><input type="date" id="feDate" value="${esc(current.entry_date)}" /></div>
+            <div class="form-group"><label for="feStatus">Statut</label><select id="feStatus"><option value="Programmé" ${current.status === 'Programmé' ? 'selected' : ''}>Programmé</option><option value="En cours" ${current.status === 'En cours' ? 'selected' : ''}>En cours</option><option value="Terminé" ${current.status === 'Terminé' ? 'selected' : ''}>Terminé</option></select></div>
+            <div class="form-group" style="grid-column:1/-1;"><label for="feTitle">Titre *</label><input type="text" id="feTitle" value="${esc(current.title)}" /></div>
+            ${memberField}${groupField}${functionEntryFieldsHtml(functionType, current.payload || {})}
+          </div>`,
+          '<button class="btn btn-secondary" id="feFormCancel">Annuler</button><button class="btn btn-primary" id="feFormSave">Enregistrer</button>'
+        );
+        document.getElementById('feFormCancel').addEventListener('click', closeModal);
+        document.getElementById('feFormSave').addEventListener('click', async () => {
+          const saveButton = document.getElementById('feFormSave');
+          try {
+            saveButton.disabled = true;
+            await window.SupabaseApp.saveFunctionEntry({
+              id: entry ? entry.id : undefined,
+              function_type: functionType,
+              entry_date: document.getElementById('feDate').value,
+              title: document.getElementById('feTitle').value,
+              status: document.getElementById('feStatus').value,
+              member_id: document.getElementById('feMember') ? document.getElementById('feMember').value : null,
+              group_name: document.getElementById('feGroup') ? document.getElementById('feGroup').value : null,
+              payload: readFunctionEntryPayload(functionType)
+            });
+            toast('Entrée enregistrée.', 'success');
+            await openFunctionEntriesModal(functionType);
+          } catch (error) {
+            toast(error.message || 'Impossible d’enregistrer l’entrée.', 'error');
+            saveButton.disabled = false;
+          }
+        });
       }
 
       // ========================
