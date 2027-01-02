@@ -420,12 +420,13 @@
 
   async function loadData() {
     setMessage('Chargement de vos données…', false);
-    if (!congregationId) {
+    const technicalAccess = Boolean(profile && (profile.role_id === 'TECHNICAL_ADMIN' || platformAdmin));
+    if (!congregationId && !technicalAccess) {
       loadWithoutCongregation();
       return;
     }
     const [membersResponse, reportsResponse, tasksResponse, weeksResponse, activitiesResponse, publicationsResponse, requestsResponse, territoriesResponse, functionsResponse, assemblyRolesResponse, ministryAssignmentsResponse, congregationResponse] = await Promise.all([
-      client.from('members').select('id, user_id, group_id, group_name, role, payload'),
+      client.from('members').select('id, congregation_id, user_id, group_id, group_name, role, payload'),
       client.from('service_reports').select('id, member_id, owner_user_id, group_id, is_locked, payload'),
       client.from('tasks').select('id, assignee_user_id, assignee_member_id, group_id, payload'),
       client.from('meeting_programs').select('id, week_start, payload'),
@@ -436,11 +437,15 @@
       client.from('member_functions').select('id, member_id, member_name, role_id, assigned_by, created_at'),
       client.from('member_assembly_roles').select('id, member_id, member_name, role_id, adjoint_member_id, adjoint_member_name, assigned_by, created_at'),
       client.from('ministry_assignments').select('id, member_id, member_name, role_id, assigned_by, created_at'),
-      client.from('congregations').select('name').eq('id', congregationId).maybeSingle()
+      congregationId
+        ? client.from('congregations').select('name').eq('id', congregationId).maybeSingle()
+        : Promise.resolve({ data: null, error: null })
     ]);
     if (congregationResponse.error) throw congregationResponse.error;
     const next = hooks.normalizeState(readLocalModules());
-    next.congregationName = congregationResponse.data ? congregationResponse.data.name : next.congregationName;
+    next.congregationName = congregationId
+      ? (congregationResponse.data ? congregationResponse.data.name : next.congregationName)
+      : 'Administration technique';
     next.members = rows(membersResponse);
     next.monthlyReports = rows(reportsResponse);
     next.elderTasks = rows(tasksResponse);
@@ -499,15 +504,23 @@
       el.style.display = allowed.includes(page) ? '' : 'none';
     });
     const manageMembers = canManageMembers();
+    const deleteMembers = canDeleteMembers();
     const quickAdd = byId('btnQuickAddMember');
     if (quickAdd) quickAdd.style.display = manageMembers ? '' : 'none';
-    document.querySelectorAll('[data-action="add-member"], #mAddNew, [data-edit-member], [data-del-member]').forEach(el => {
+    document.querySelectorAll('[data-action="add-member"], #mAddNew, [data-edit-member]').forEach(el => {
       el.style.display = manageMembers ? '' : 'none';
+    });
+    document.querySelectorAll('[data-del-member]').forEach(el => {
+      el.style.display = deleteMembers ? '' : 'none';
     });
   }
 
   function canManageMembers() {
-    return Boolean(profile && (profile.role_id === 'LOCAL_ADMIN' || profile.role_id === 'GROUP_OVERSEER'));
+    return Boolean(profile && (platformAdmin || ['LOCAL_ADMIN', 'GROUP_OVERSEER', 'COBE_COORDINATOR', 'SECRETARY', 'TECHNICAL_ADMIN'].includes(profile.role_id)));
+  }
+
+  function canDeleteMembers() {
+    return Boolean(profile && (platformAdmin || ['LOCAL_ADMIN', 'COBE_COORDINATOR', 'SECRETARY', 'TECHNICAL_ADMIN'].includes(profile.role_id)));
   }
 
   function canPublishAssemblyContent() {
@@ -871,6 +884,73 @@
     return data;
   }
 
+  async function saveMember(memberId, values) {
+    if (!profile || !canManageMembers()) throw new Error('Vous n’êtes pas autorisé à gérer les membres.');
+    const technical = canManageCongregations();
+    let existing = null;
+    if (memberId) {
+      const { data, error } = await client.from('members').select('*').eq('id', memberId).maybeSingle();
+      if (error) throw error;
+      if (!data) throw new Error('Membre introuvable.');
+      existing = data;
+    }
+    const congregationIdValue = technical
+      ? (values.congregation_id || (existing && existing.congregation_id))
+      : profile.congregation_id;
+    if (!congregationIdValue) throw new Error('Sélectionnez une assemblée.');
+    if (existing && existing.congregation_id !== congregationIdValue) {
+      throw new Error('La congrégation d’un membre ne peut pas être modifiée.');
+    }
+    if (!technical && existing && existing.congregation_id !== profile.congregation_id) {
+      throw new Error('Vous ne pouvez modifier que les membres de votre assemblée.');
+    }
+    const name = String(values.name || '').trim();
+    if (!name) throw new Error('Le nom complet est obligatoire.');
+    if (!memberId && !values.id) throw new Error('Identifiant du membre manquant.');
+    const role = String(values.role || (existing && existing.role) || 'Proclamateur');
+    const group = String(values.group || '').trim();
+    const previousPayload = existing && existing.payload ? existing.payload : {};
+    const payload = Object.assign({}, previousPayload, {
+      id: memberId || values.id,
+      name,
+      gender: values.gender || previousPayload.gender || 'H',
+      role,
+      group,
+      phone: String(values.phone || '').trim(),
+      notes: String(values.notes || '').trim()
+    });
+    if (existing && existing.user_id) payload.user_id = existing.user_id;
+    const groupId = existing && (existing.group_name === group || previousPayload.group === group)
+      ? existing.group_id
+      : null;
+    const row = {
+      congregation_id: congregationIdValue,
+      group_id: groupId,
+      group_name: group || null,
+      role,
+      payload
+    };
+    if (!memberId) {
+      row.id = values.id;
+      row.user_id = values.user_id || null;
+    }
+    const response = memberId
+      ? await client.from('members').update(row).eq('id', memberId).select('*').maybeSingle()
+      : await client.from('members').insert(row).select('*').maybeSingle();
+    if (response.error) throw response.error;
+    if (!response.data) throw new Error('Membre introuvable ou enregistrement refusé.');
+    return response.data;
+  }
+
+  async function deleteMember(memberId) {
+    if (!profile || !canDeleteMembers()) throw new Error('Vous n’êtes pas autorisé à supprimer des membres.');
+    if (!memberId) throw new Error('Membre introuvable.');
+    const { data, error } = await client.from('members').delete().eq('id', memberId).select('id').maybeSingle();
+    if (error) throw error;
+    if (!data) throw new Error('Membre introuvable ou suppression refusée.');
+    return data;
+  }
+
   async function updateOwnProfile(changes) {
     if (!profile) throw new Error('Aucun profil connecté.');
     const values = {};
@@ -883,6 +963,43 @@
     profile = data;
     await loadData();
     return profile;
+  }
+
+  async function adminUpdateProfile(profileId, values) {
+    if (!canManageCongregations()) throw new Error('Accès réservé aux administrateurs techniques.');
+    if (!profileId) throw new Error('Profil introuvable.');
+    const changes = {};
+    if (values.full_name !== undefined) {
+      const fullName = String(values.full_name).trim();
+      if (!fullName) throw new Error('Le nom complet est obligatoire.');
+      changes.full_name = fullName;
+    }
+    if (values.email !== undefined) {
+      const email = String(values.email).trim().toLowerCase();
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Saisissez une adresse e-mail valide.');
+      changes.email = email;
+    }
+    if (values.phone !== undefined) changes.phone = String(values.phone).trim() || null;
+    if (values.congregation_id !== undefined) changes.congregation_id = values.congregation_id || null;
+    if (values.status !== undefined) {
+      if (!['pending', 'active', 'suspended'].includes(values.status)) throw new Error('Statut de profil invalide.');
+      changes.status = values.status;
+    }
+    if (values.group_id !== undefined) changes.group_id = values.group_id || null;
+    if (!Object.keys(changes).length) throw new Error('Aucune modification à enregistrer.');
+    const { data, error } = await client.from('profiles').update(changes).eq('id', profileId).select('*').maybeSingle();
+    if (error) throw error;
+    if (!data) throw new Error('Profil introuvable ou modification refusée.');
+    return data;
+  }
+
+  async function deleteProfile(profileId) {
+    if (!canManageCongregations()) throw new Error('Accès réservé aux administrateurs techniques.');
+    if (!profileId) throw new Error('Profil introuvable.');
+    const { data, error } = await client.from('profiles').delete().eq('id', profileId).select('id').maybeSingle();
+    if (error) throw error;
+    if (!data) throw new Error('Profil introuvable ou suppression refusée.');
+    return data;
   }
 
   async function assignRole(profileId, roleId) {
@@ -944,6 +1061,7 @@
     canManageRoles,
     canAssignElevatedRoles,
     canManageMembers,
+    canDeleteMembers,
     canPublishAssemblyContent,
     canManageAssignments,
     canManageCongregations,
@@ -954,6 +1072,10 @@
     saveCongregation,
     listPendingProfiles,
     assignPendingProfile,
+    saveMember,
+    deleteMember,
+    adminUpdateProfile,
+    deleteProfile,
     updateOwnProfile,
     assignRole,
     enabled: true

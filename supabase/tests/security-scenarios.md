@@ -10,6 +10,10 @@ Exécuter ces scénarios sur un projet Supabase de test avec deux congrégations
 - Un nom absent, inconnu ou correspondant à plusieurs assemblées actives laisse le profil `pending`.
 - Un code de congrégation inconnu ne déclenche pas le rattachement par nom.
 - Un utilisateur ne peut pas choisir `LOCAL_ADMIN`, `TECHNICAL_ADMIN` ou un autre rôle élevé dans les métadonnées de son compte.
+- L’administrateur technique peut lire, ajouter, modifier et supprimer les profils et fiches membres de toutes les assemblées, sous réserve des protections des comptes privilégiés.
+- Le coordinateur COBE et le secrétaire peuvent ajouter, modifier et supprimer les fiches membres de leur assemblée active uniquement.
+- Le coordinateur COBE et le secrétaire ne peuvent pas modifier les membres d’une autre assemblée ni gérer les profils ou les comptes Auth.
+- L’administrateur technique ne peut pas modifier ou supprimer son propre compte, un compte `TECHNICAL_ADMIN`, un compte `LOCAL_ADMIN` ou un administrateur de plateforme actif.
 
 ## Isolation et rôles
 
@@ -18,9 +22,9 @@ Exécuter ces scénarios sur un projet Supabase de test avec deux congrégations
 - La création automatique de la fiche membre liée à un nouveau compte reste assurée par le trigger, sans donner à ce compte le droit d’ajouter d’autres membres.
 - Un surveillant de groupe accède aux membres, rapports et tâches de son groupe, mais pas à un autre groupe.
 - Un surveillant du territoire lit les membres pour attribuer les territoires et gère les territoires, mais ne modifie pas les fiches membres ou les rapports des autres.
-- Le secrétaire lit tous les membres et rapports, gère les rapports et ne modifie pas les tâches des autres.
+- Le secrétaire gère les membres de son assemblée (ajout, modification, suppression), lit les rapports et ne modifie pas les tâches des autres.
 - Les anciens lisent les données élargies et gèrent les tâches.
-- Le coordinateur COBE gère les fonctions, les rôles avec adjoints et les attributions de prédication de sa congrégation, sans accès à une autre congrégation.
+- Le coordinateur COBE gère les membres de sa congrégation (ajout, modification, suppression), les fonctions, les rôles avec adjoints et les attributions de prédication, sans accès à une autre congrégation.
 - Le coordinateur COBE ne lit pas les données d’une autre congrégation et ne modifie pas un compte privilégié.
 - L’administrateur local gère les profils et les données principales de sa congrégation.
 - L’administrateur technique gère les utilisateurs, les assemblées de la plateforme et l’attribution des coordinateurs COBE, sans congrégation, groupe ou fiche membre d’assemblée.

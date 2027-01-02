@@ -13,12 +13,12 @@ Le PWA synchronise **membres**, **rapports mensuels**, **tâches**, **programmes
 | Proclamateur | Son propre profil et son activité, les publications et avis de l’assemblée, son territoire assigné ; ne peut pas ajouter de fiches membres et les actions de gestion sont masquées. |
 | Surveillant de groupe | Les membres, rapports et tâches de son groupe, plus son propre groupe. |
 | Surveillant du territoire | Lecture des membres pour attribuer les territoires, gestion des territoires et publication d’assemblée ; pas la modification des fiches membres. |
-| Secrétaire | Lecture des membres et rapports de l’assemblée, gestion des rapports, publication d’assemblée et traitement des demandes. |
+| Secrétaire | Ajout, modification et suppression des fiches membres de son assemblée, lecture et gestion des rapports, publication d’assemblée et traitement des demandes. |
 | Anciens (COBE) | Lecture élargie des membres, rapports et tâches, gestion des tâches, publication d’assemblée et lecture de l’audit. |
-| Coordinateur du collège des anciens (`COBE_COORDINATOR`) | Programme des réunions, membres et tâches des anciens, publication d’assemblée et gestion des fonctions, rôles avec adjoints et attributions de prédication de sa congrégation. |
+| Coordinateur du collège des anciens (`COBE_COORDINATOR`) | Ajout, modification et suppression des fiches membres de sa congrégation, programme des réunions, tâches des anciens, publication d’assemblée et gestion des fonctions, rôles avec adjoints et attributions de prédication. |
 | Administrateur local | Gestion des données principales et des profils de sa congrégation. |
 | Coordinateur VCM | Programme des réunions, ses propres données et publication d’assemblée. |
-| Administrateur technique | Gestion centralisée des utilisateurs, attribution des coordinateurs COBE et gestion des assemblées de la plateforme, sans appartenance à une assemblée ni fiche membre. |
+| Administrateur technique | CRUD global des profils et fiches membres de toutes les assemblées et gestion des assemblées de la plateforme, sans appartenance à une assemblée ni fiche membre ; les comptes Auth restent hors de ce périmètre. |
 
 ## Premier compte et inscription
 
@@ -29,6 +29,13 @@ Le PWA synchronise **membres**, **rapports mensuels**, **tâches**, **programmes
 5. La 2FA TOTP reste disponible dans le PWA, mais n’est plus obligatoire pour les rôles nommés depuis la migration `2026-12-26_disable_mfa.sql`.
 
 Le trigger ne permet pas à un utilisateur de choisir un rôle élevé. Le rattachement par nom est limité à une correspondance unique avec une assemblée active.
+
+## Gestion des utilisateurs et des membres
+
+- `TECHNICAL_ADMIN` peut lire, ajouter, modifier et supprimer les profils et les fiches `members` de toutes les assemblées. Il ne peut pas appartenir lui-même à une assemblée ni être lié à une fiche membre.
+- L’administrateur technique ne peut pas modifier ou supprimer son propre compte, un compte `TECHNICAL_ADMIN`, un compte `LOCAL_ADMIN` ou un administrateur de plateforme actif. L’attribution des rôles privilégiés reste limitée aux règles existantes.
+- `COBE_COORDINATOR` et `SECRETARY` peuvent ajouter, modifier et supprimer les fiches membres de leur assemblée active uniquement. Ils ne peuvent pas gérer les membres d’une autre assemblée ni les profils ou comptes Auth.
+- La suppression d’un profil ne supprime pas le compte Auth `auth.users`. La création et la suppression des comptes de connexion restent hors de ce périmètre.
 
 ## Confirmation e-mail et Vercel
 

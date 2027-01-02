@@ -2041,9 +2041,9 @@
                   <button class="btn btn-secondary btn-icon btn-sm" data-edit-member="${esc(m.id)}" title="Modifier">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
                   </button>
-                  <button class="btn btn-danger btn-icon btn-sm" data-del-member="${esc(m.id)}" title="Supprimer">
+                  ${canDeleteAssemblyMembers() ? `<button class="btn btn-danger btn-icon btn-sm" data-del-member="${esc(m.id)}" title="Supprimer">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
-                  </button>
+                  </button>` : ''}
                 </div>
               </div>
               <div class="flex items-center gap-2" style="flex-wrap:wrap;">
@@ -2091,7 +2091,19 @@
             b.addEventListener('click', () => {
               const mem = getMember(b.dataset.delMember);
               if (!mem) return;
-              confirmDialog('Supprimer ce membre ?', `Voulez-vous retirer « ${mem.name} » de la liste locale ?`, () => {
+              confirmDialog('Supprimer ce membre ?', `Voulez-vous supprimer « ${mem.name} » ?`, async () => {
+                if (currentSupabaseProfile() && window.SupabaseApp && window.SupabaseApp.deleteMember) {
+                  try {
+                    await window.SupabaseApp.deleteMember(mem.id);
+                    await window.SupabaseApp.loadData();
+                    toast('Membre supprimé.', 'success');
+                    renderCurrentPage();
+                    openMembersListModal();
+                  } catch (error) {
+                    toast(error.message || 'Impossible de supprimer le membre.', 'error');
+                  }
+                  return;
+                }
                 state.members = state.members.filter(x => x.id !== mem.id);
                 saveState();
                 renderCurrentPage();
@@ -2104,19 +2116,36 @@
         renderList();
       }
 
-      function openMemberFormModal(memberId) {
-        if (!memberId && currentSupabaseProfile() && !canManageAssemblyMembers()) {
+      async function openMemberFormModal(memberId) {
+        const profile = currentSupabaseProfile();
+        if (!memberId && profile && !canManageAssemblyMembers()) {
           toast('Les proclamateurs ne peuvent pas ajouter de membres.', 'error');
           return;
         }
         const existing = memberId ? getMember(memberId) : null;
         const m = existing || { name: '', gender: 'H', role: 'Proclamateur', group: 'Groupe 1', phone: '', notes: '' };
+        let congregations = [];
+        if (profile && window.SupabaseApp && window.SupabaseApp.canManageCongregations()) {
+          try {
+            congregations = await window.SupabaseApp.listCongregations();
+          } catch (error) {
+            toast(error.message || 'Impossible de charger les assemblées.', 'error');
+            return;
+          }
+        }
         const body = `
           <div class="form-grid cols-2">
             <div class="form-group" style="grid-column: 1 / -1;">
               <label for="mfName">Nom complet *</label>
               <input type="text" id="mfName" value="${esc(m.name)}" placeholder="Ex. Pierre Ndayishimiye" />
             </div>
+            ${profile && window.SupabaseApp && window.SupabaseApp.canManageCongregations() ? `
+            <div class="form-group" style="grid-column: 1 / -1;">
+              <label for="mfCongregation">Assemblée *</label>
+              <select id="mfCongregation">
+                ${congregations.filter(item => item.status === 'active').map(item => `<option value="${esc(item.id)}" ${existing && existing.congregation_id === item.id ? 'selected' : ''}>${esc(item.name)}</option>`).join('')}
+              </select>
+            </div>` : ''}
             <div class="form-group">
               <label for="mfGender">Frère / Sœur</label>
               <select id="mfGender">
@@ -2147,11 +2176,13 @@
            <button class="btn btn-primary" id="mfSave">${existing ? 'Enregistrer' : 'Ajouter'}</button>`
         );
         document.getElementById('mfCancel').addEventListener('click', closeModal);
-        document.getElementById('mfSave').addEventListener('click', () => {
+        document.getElementById('mfSave').addEventListener('click', async () => {
           const name = document.getElementById('mfName').value.trim();
           if (!name) { toast('Veuillez saisir le nom complet.', 'error'); return; }
+          const congregationSelect = document.getElementById('mfCongregation');
           const payload = {
             id: existing ? existing.id : uid('m'),
+            congregation_id: congregationSelect ? congregationSelect.value : (profile ? profile.congregation_id : null),
             name,
             gender: document.getElementById('mfGender').value,
             role: existing ? existing.role : 'Proclamateur',
@@ -2159,6 +2190,21 @@
             phone: document.getElementById('mfPhone').value.trim(),
             notes: document.getElementById('mfNotes').value.trim()
           };
+          if (profile && window.SupabaseApp && window.SupabaseApp.saveMember) {
+            const saveButton = document.getElementById('mfSave');
+            try {
+              saveButton.disabled = true;
+              await window.SupabaseApp.saveMember(existing ? existing.id : null, payload);
+              await window.SupabaseApp.loadData();
+              toast(existing ? 'Membre mis à jour.' : 'Membre ajouté à l’assemblée.', 'success');
+              closeModal();
+              renderCurrentPage();
+            } catch (error) {
+              toast(error.message || 'Impossible d’enregistrer le membre.', 'error');
+              saveButton.disabled = false;
+            }
+            return;
+          }
           if (existing) {
             const idx = state.members.findIndex(x => x.id === existing.id);
             if (idx >= 0) state.members[idx] = payload;
@@ -2189,6 +2235,12 @@
         const profile = currentSupabaseProfile();
         if (!profile) return true;
         return Boolean(window.SupabaseApp && window.SupabaseApp.canManageMembers && window.SupabaseApp.canManageMembers());
+      }
+
+      function canDeleteAssemblyMembers() {
+        const profile = currentSupabaseProfile();
+        if (!profile) return true;
+        return Boolean(window.SupabaseApp && window.SupabaseApp.canDeleteMembers && window.SupabaseApp.canDeleteMembers());
       }
 
       function canPublishAssembly() {
@@ -2880,9 +2932,11 @@
           const elevatedRoles = ['COBE_COORDINATOR', 'LOCAL_ADMIN', 'TECHNICAL_ADMIN'];
           const accessRoleIds = ['PROCLAIMER', 'GROUP_OVERSEER', 'SERVICE_OVERSEER', 'SECRETARY', 'COBE', 'COBE_COORDINATOR', 'LOCAL_ADMIN', 'VCM_COORDINATOR', 'TECHNICAL_ADMIN'];
           const technical = window.SupabaseApp.canAssignElevatedRoles();
+          const adminProfiles = window.SupabaseApp.canManageCongregations();
           const assignableRoles = roles.filter(role => accessRoleIds.includes(role.id) && (technical ? role.id === 'COBE_COORDINATOR' : !elevatedRoles.includes(role.id)));
           const rows = profiles.map(item => {
             const locked = item.id === profile.id || item.role_id === 'TECHNICAL_ADMIN' || (!technical && elevatedRoles.includes(item.role_id));
+            const adminManaged = adminProfiles && item.id !== profile.id && !['TECHNICAL_ADMIN', 'LOCAL_ADMIN'].includes(item.role_id);
             const options = assignableRoles.map(role => {
               const disabled = locked || (!technical && elevatedRoles.includes(role.id));
               return `<option value="${esc(role.id)}" ${item.role_id === role.id ? 'selected' : ''} ${disabled ? 'disabled' : ''}>${esc(role.label_fr)}</option>`;
@@ -2891,7 +2945,7 @@
               <td><strong>${esc(item.full_name || 'Sans nom')}</strong><div class="text-sm text-muted">${esc(item.email || '')}</div></td>
               <td>${esc(currentRoleLabel(item.role_id))}<div class="text-sm text-muted">${esc(item.status || '')}</div></td>
               <td><select data-role-profile="${esc(item.id)}" ${locked ? 'disabled' : ''}><option value="">— Choisir —</option>${options}</select></td>
-              <td><button class="btn btn-primary btn-sm" data-save-role="${esc(item.id)}" ${locked ? 'disabled' : ''}>Enregistrer</button></td>
+              <td><button class="btn btn-primary btn-sm" data-save-role="${esc(item.id)}" ${locked ? 'disabled' : ''}>Enregistrer</button>${adminManaged ? `<button class="btn btn-secondary btn-sm" data-edit-profile="${esc(item.id)}">Modifier</button><button class="btn btn-danger btn-sm" data-delete-profile="${esc(item.id)}">Supprimer</button>` : ''}</td>
             </tr>`;
           }).join('');
           openModal(
@@ -2920,10 +2974,63 @@
               }
             });
           });
+          modalBody.querySelectorAll('[data-edit-profile]').forEach(button => {
+            button.addEventListener('click', () => {
+              openAdminProfileModal(profiles.find(item => item.id === button.dataset.editProfile));
+            });
+          });
+          modalBody.querySelectorAll('[data-delete-profile]').forEach(button => {
+            button.addEventListener('click', () => {
+              const target = profiles.find(item => item.id === button.dataset.deleteProfile);
+              if (!target) return;
+              confirmDialog('Supprimer ce profil ?', `Supprimer le profil de « ${target.full_name || target.email || ''} » ? Le compte Auth ne sera pas supprimé.`, async () => {
+                try {
+                  await window.SupabaseApp.deleteProfile(target.id);
+                  toast('Profil supprimé.', 'success');
+                  await openRoleManagementModal();
+                } catch (error) {
+                  toast(error.message || 'Impossible de supprimer le profil.', 'error');
+                }
+              });
+            });
+          });
         } catch (error) {
           openModal('Attribution des rôles', `<p class="text-sm" style="color:var(--danger);">${esc(error.message || 'Chargement impossible.')}</p>`, '<button class="btn btn-secondary" id="roleErrorClose">Fermer</button>');
           document.getElementById('roleErrorClose').addEventListener('click', closeModal);
         }
+      }
+
+      function openAdminProfileModal(item) {
+        if (!item) return;
+        const body = `
+          <div class="form-grid">
+            <div class="form-group"><label for="adminProfileName">Nom complet *</label><input type="text" id="adminProfileName" value="${esc(item.full_name || '')}" /></div>
+            <div class="form-group"><label for="adminProfileEmail">E-mail *</label><input type="email" id="adminProfileEmail" value="${esc(item.email || '')}" /></div>
+            <div class="form-group"><label for="adminProfilePhone">Téléphone</label><input type="tel" id="adminProfilePhone" value="${esc(item.phone || '')}" /></div>
+          </div>
+          <p class="text-sm text-muted">Cette action modifie le profil applicatif, pas le compte de connexion Auth.</p>`;
+        openModal(
+          'Modifier le profil',
+          body,
+          '<button class="btn btn-secondary" id="adminProfileCancel">Annuler</button><button class="btn btn-primary" id="adminProfileSave">Enregistrer</button>'
+        );
+        document.getElementById('adminProfileCancel').addEventListener('click', closeModal);
+        document.getElementById('adminProfileSave').addEventListener('click', async () => {
+          const saveButton = document.getElementById('adminProfileSave');
+          try {
+            saveButton.disabled = true;
+            await window.SupabaseApp.adminUpdateProfile(item.id, {
+              full_name: document.getElementById('adminProfileName').value,
+              email: document.getElementById('adminProfileEmail').value,
+              phone: document.getElementById('adminProfilePhone').value
+            });
+            toast('Profil mis à jour.', 'success');
+            await openRoleManagementModal();
+          } catch (error) {
+            toast(error.message || 'Impossible de modifier le profil.', 'error');
+            saveButton.disabled = false;
+          }
+        });
       }
 
       // ========================
