@@ -21,8 +21,9 @@ Exécuter ces scénarios sur un projet Supabase de test avec deux congrégations
 - Les proclamateurs et assistants ministériels lisent les membres de leur assemblée sans pouvoir ajouter d’autres fiches.
 - Les fonctions `ACCUEIL`, `SONORISATION`, `PROPRETE_SALLE`, `PUBLICATIONS` et `COMPTABLE` sont attribuées via `member_functions` et ne donnent pas le droit d’ajouter des membres.
 - Les entrées `assistant_function_entries` sont lisibles et modifiables par l’assistant de la fonction, les responsables autorisés de la même assemblée et le secrétaire pour les publications/comptabilité ; une autre assemblée reste interdite.
-- Un rapport de prédication ne peut être créé que pour son propre compte ; les heures sont de 30, 50, 100 ou 100 selon le rôle de pionnier.
-- L’envoi d’un rapport crée une notification pour les secrétaires actifs de l’assemblée.
+- Un rapport de prédication ne peut être créé que pour son propre compte ; il comprend les heures effectuées et le nombre d’études de la Bible (`bible_studies`), et les heures sont de 30, 50, 100 ou 100 selon le rôle de pionnier.
+- L’envoi d’un rapport crée une notification pour les secrétaires actifs de l’assemblée, avec les heures et le nombre d’études.
+- `COBE_COORDINATOR` et `LOCAL_ADMIN` gèrent `member_functions`, `member_assembly_roles` et `ministry_assignments` de leur congrégation ; l’administrateur technique et les administrateurs de plateforme peuvent les gérer dans toutes les assemblées.
 - Le coordinateur COBE et le responsable VCM gèrent les attributions semaine/week-end de leur assemblée ; le destinataire reçoit une notification directe et aucun accès à une autre assemblée n’est accordé.
 
 ## Isolation et rôles
@@ -37,7 +38,7 @@ Exécuter ces scénarios sur un projet Supabase de test avec deux congrégations
 - Le coordinateur COBE gère les membres de sa congrégation (ajout, modification, suppression), les fonctions, les rôles avec adjoints et les attributions de prédication, sans accès à une autre congrégation.
 - Le coordinateur COBE ne lit pas les données d’une autre congrégation et ne modifie pas un compte privilégié.
 - L’administrateur local gère les profils et les données principales de sa congrégation.
-- L’administrateur technique gère les utilisateurs, les assemblées de la plateforme et l’attribution des coordinateurs COBE, sans congrégation, groupe ou fiche membre d’assemblée.
+- L’administrateur technique gère les utilisateurs, les assemblées de la plateforme et l’attribution de tous les rôles d’accès et de fonctions, sans congrégation, groupe ou fiche membre d’assemblée.
 
 ## Intégrité
 
@@ -53,7 +54,7 @@ Exécuter ces scénarios sur un projet Supabase de test avec deux congrégations
 - Un proclamateur peut créer sa propre demande de publication ou son propre avis ; il lit les avis de la congrégation, mais pas les demandes de publication des autres.
 - Un proclamateur ne lit que son territoire assigné ; un responsable de service peut attribuer un territoire à un membre de sa congrégation.
 - Un administrateur technique ne peut pas avoir `congregation_id` ou `group_id` non nul, ni être lié à une fiche `members`.
-- Un administrateur technique ne peut pas attribuer un autre rôle d’accès que `COBE_COORDINATOR` via `profiles.role_id`.
+- Un administrateur technique peut attribuer tous les rôles d’accès via `profiles.role_id` (dont `PROCLAIMER` et `COBE`), sauf `TECHNICAL_ADMIN` et `LOCAL_ADMIN` qui restent réservés à un administrateur de plateforme ; il ne peut pas modifier son propre rôle.
 - Un administrateur technique peut créer, modifier ou suspendre une assemblée via `congregations`, mais ne peut pas la supprimer via l’API.
 - Un membre ne peut avoir qu’une fonction dans `member_functions` et qu’une attribution de prédication dans `ministry_assignments`.
 - Un membre peut avoir plusieurs rôles dans `member_assembly_roles`, chacun avec son adjoint lorsqu’il s’agit d’un rôle principal.
