@@ -1987,12 +1987,19 @@
       }
 
       function renderRoleMemberBanner(roleLabel) {
+        const manageMembers = canManageAssemblyMembers();
+        const manageUsers = canManageAssemblyUsers();
         return `
           <div class="role-member-banner">
             <span><strong>${esc(roleLabel)}</strong> : ${canManageAssemblyMembers() ? 'vous pouvez gérer les membres selon vos droits.' : 'vous pouvez consulter les informations autorisées.'}</span>
             <div class="flex gap-2">
               <button class="btn btn-secondary btn-sm" data-action="view-members">Voir (${state.members.length})</button>
               ${canAddAssemblyMembers() ? `<button class="btn btn-primary btn-sm" data-action="add-member">+ Ajouter membre</button>` : ''}
+            <span><strong>${esc(roleLabel)}</strong> : ${manageMembers || manageUsers ? 'vous pouvez ajouter, modifier ou supprimer les membres de votre assemblée.' : 'vous pouvez consulter les informations autorisées.'}</span>
+            <div class="flex gap-2" style="flex-wrap:wrap;">
+              <button class="btn btn-secondary btn-sm" data-action="view-members">Membres (${state.members.length})</button>
+              ${manageMembers ? `<button class="btn btn-primary btn-sm" data-action="add-member">+ Ajouter membre</button>` : ''}
+              ${manageUsers ? `<button class="btn btn-secondary btn-sm" data-action="manage-users">Gérer les utilisateurs</button>` : ''}
             </div>
           </div>
         `;
@@ -2004,6 +2011,9 @@
         });
         container.querySelectorAll('[data-action="view-members"]').forEach(b => {
           b.addEventListener('click', () => openMembersListModal());
+        });
+        container.querySelectorAll('[data-action="manage-users"]').forEach(b => {
+          b.addEventListener('click', () => openUserManagementModal());
         });
       }
 
@@ -2106,6 +2116,12 @@
                   }
                   return;
                 }
+              confirmDialog(
+                'Supprimer ce membre ?',
+                currentSupabaseProfile()
+                  ? `Voulez-vous supprimer « ${mem.name} » de l’assemblée ?`
+                  : `Voulez-vous retirer « ${mem.name} » de la liste locale ?`,
+                () => {
                 state.members = state.members.filter(x => x.id !== mem.id);
                 saveState();
                 renderCurrentPage();
@@ -2122,6 +2138,9 @@
         const profile = currentSupabaseProfile();
         if (profile && ((memberId && !canEditAssemblyMembers()) || (!memberId && !canAddAssemblyMembers()))) {
           toast(memberId ? 'Vous ne pouvez pas modifier ce membre.' : 'Vous ne pouvez pas ajouter de membres.', 'error');
+      function openMemberFormModal(memberId) {
+        if (!memberId && currentSupabaseProfile() && !canManageAssemblyMembers()) {
+          toast('Votre rôle ne permet pas d’ajouter de membres.', 'error');
           return;
         }
         const existing = memberId ? getMember(memberId) : null;
@@ -2195,6 +2214,7 @@
           if (!name) { toast('Veuillez saisir le nom complet.', 'error'); return; }
           const congregationSelect = document.getElementById('mfCongregation');
           const payload = {
+          const payload = Object.assign({}, existing || {}, {
             id: existing ? existing.id : uid('m'),
             congregation_id: congregationSelect ? congregationSelect.value : (profile ? profile.congregation_id : null),
             name,
@@ -2222,6 +2242,7 @@
             }
             return;
           }
+          });
           if (existing) {
             const idx = state.members.findIndex(x => x.id === existing.id);
             if (idx >= 0) state.members[idx] = payload;
@@ -2270,6 +2291,9 @@
         const profile = currentSupabaseProfile();
         if (!profile) return true;
         return Boolean(window.SupabaseApp && window.SupabaseApp.canDeleteMembers && window.SupabaseApp.canDeleteMembers());
+      function canManageAssemblyUsers() {
+        const profile = currentSupabaseProfile();
+        return Boolean(profile && window.SupabaseApp && window.SupabaseApp.canManageUsers && window.SupabaseApp.canManageUsers());
       }
 
       function canPublishAssembly() {
@@ -2327,6 +2351,8 @@
           ACCUEIL: 'Accueil', SONORISATION: 'Sonorisation', PROPRETE_SALLE: 'Propreté de la salle',
           PUBLICATIONS: 'Publications', COMPTABLE: 'Comptabilité', ASSISTANT_MINISTERIEL: 'Assistant ministériel'
         };
+        const canManageUsers = Boolean(window.SupabaseApp && window.SupabaseApp.canManageUsers && window.SupabaseApp.canManageUsers());
+        const canManageAllUsers = Boolean(window.SupabaseApp && window.SupabaseApp.canManageAllUsers && window.SupabaseApp.canManageAllUsers());
         const publications = (state.assemblyPublications || []).slice().sort((a, b) => String(b.publishedAt || '').localeCompare(String(a.publishedAt || '')));
         const requests = (state.assemblyRequests || []).slice().sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
         const myTerritories = member ? state.territories.filter(territory => territory.memberId === member.id) : [];
@@ -2507,12 +2533,28 @@
             <div class="card-header">
               <div>
                 <h3 class="card-title">Administration technique</h3>
-                <p class="card-desc">Créez des assemblées locales et rattachez les nouveaux comptes après vérification.</p>
+                <p class="card-desc">Gérez les assemblées locales et tous les utilisateurs de toutes les assemblées (ajouter, modifier, supprimer).</p>
               </div>
             </div>
             <div class="flex gap-2" style="flex-wrap:wrap;">
-              <button class="btn btn-primary btn-sm" id="btnManageCongregations">Gérer les assemblées</button>
+              <button class="btn btn-primary btn-sm" id="btnManageUsersTech">Gérer les utilisateurs</button>
+              <button class="btn btn-secondary btn-sm" id="btnManageCongregations">Gérer les assemblées</button>
               <button class="btn btn-secondary btn-sm" id="btnManagePendingMembers">Rattacher les nouveaux membres</button>
+            </div>
+          </div>` : ''}
+
+          ${canManageUsers && !canManageAllUsers ? `<div class="card mb-3">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">Gestion des utilisateurs de l’assemblée</h3>
+                <p class="card-desc">${profile && profile.role_id === 'COBE_COORDINATOR'
+                  ? 'Ajoutez, modifiez ou supprimez les membres et comptes utilisateurs de votre assemblée uniquement.'
+                  : 'Ajoutez, modifiez ou supprimez les membres de votre assemblée uniquement.'}</p>
+              </div>
+            </div>
+            <div class="flex gap-2" style="flex-wrap:wrap;">
+              <button class="btn btn-primary btn-sm" id="btnManageUsersLocal">Gérer les utilisateurs</button>
+              <button class="btn btn-secondary btn-sm" id="btnOpenMembersLocal">Fiches membres (${state.members.length})</button>
             </div>
           </div>` : ''}
 
@@ -2563,6 +2605,12 @@
         if (publishButton) publishButton.addEventListener('click', openAssemblyPublicationModal);
         const requestButton = document.getElementById('btnNewAssemblyRequest');
         if (requestButton) requestButton.addEventListener('click', openAssemblyRequestModal);
+        const usersTechButton = document.getElementById('btnManageUsersTech');
+        if (usersTechButton) usersTechButton.addEventListener('click', () => openUserManagementModal());
+        const usersLocalButton = document.getElementById('btnManageUsersLocal');
+        if (usersLocalButton) usersLocalButton.addEventListener('click', () => openUserManagementModal());
+        const membersLocalButton = document.getElementById('btnOpenMembersLocal');
+        if (membersLocalButton) membersLocalButton.addEventListener('click', openMembersListModal);
         const congregationsButton = document.getElementById('btnManageCongregations');
         if (congregationsButton) congregationsButton.addEventListener('click', openCongregationsModal);
         const pendingMembersButton = document.getElementById('btnManagePendingMembers');
@@ -2992,6 +3040,379 @@
         }
       }
 
+      function userStatusLabel(status) {
+        if (status === 'active') return 'Actif';
+        if (status === 'suspended') return 'Suspendu';
+        return 'En attente';
+      }
+
+      function userStatusBadge(status) {
+        const cls = status === 'active' ? 'badge-success' : status === 'suspended' ? 'badge-danger' : 'badge-warning';
+        return `<span class="badge ${cls}">${esc(userStatusLabel(status))}</span>`;
+      }
+
+      async function openUserManagementModal(savedFilters) {
+        const profile = currentSupabaseProfile();
+        if (!profile || !window.SupabaseApp || !window.SupabaseApp.canManageUsers()) {
+          toast('Vous n’êtes pas autorisé à gérer les utilisateurs.', 'error');
+          return;
+        }
+        const technical = window.SupabaseApp.canManageAllUsers();
+        const modalTitleText = technical ? 'Gestion de tous les utilisateurs' : 'Gestion des utilisateurs de l’assemblée';
+        openModal(modalTitleText, '<p>Chargement des utilisateurs…</p>', '<button class="btn btn-secondary" id="umLoadingClose">Fermer</button>');
+        document.getElementById('umLoadingClose').addEventListener('click', closeModal);
+        try {
+          const [profiles, roles, groups, congregations] = await Promise.all([
+            window.SupabaseApp.listProfiles(),
+            window.SupabaseApp.listRoles(),
+            window.SupabaseApp.listServiceGroups(technical ? null : profile.congregation_id),
+            technical ? window.SupabaseApp.listCongregations() : Promise.resolve([])
+          ]);
+
+          const visibleProfiles = technical
+            ? profiles
+            : profiles.filter(item => item.congregation_id === profile.congregation_id);
+
+          const congregationById = new Map(congregations.map(cg => [cg.id, cg]));
+          const groupById = new Map(groups.map(sg => [sg.id, sg]));
+          const roleById = new Map(roles.map(r => [r.id, r]));
+          const elevatedRoles = ['COBE_COORDINATOR', 'LOCAL_ADMIN', 'TECHNICAL_ADMIN'];
+
+          let search = savedFilters && savedFilters.search ? String(savedFilters.search) : '';
+          let statusFilter = savedFilters && savedFilters.status ? String(savedFilters.status) : '';
+          let congregationFilter = savedFilters && savedFilters.congregation ? String(savedFilters.congregation) : '';
+
+          const renderUsers = () => {
+            const q = search.trim().toLowerCase();
+            const filtered = visibleProfiles.filter(item => {
+              const cg = item.congregation_id ? congregationById.get(item.congregation_id) : null;
+              const matchQ = !q
+                || String(item.full_name || '').toLowerCase().includes(q)
+                || String(item.email || '').toLowerCase().includes(q)
+                || String(item.phone || '').toLowerCase().includes(q)
+                || (cg && String(cg.name || '').toLowerCase().includes(q));
+              const matchStatus = !statusFilter || item.status === statusFilter;
+              const matchCg = !technical || !congregationFilter
+                || (congregationFilter === '__none__' ? !item.congregation_id : item.congregation_id === congregationFilter);
+              return matchQ && matchStatus && matchCg;
+            });
+
+            const activeCount = visibleProfiles.filter(item => item.status === 'active').length;
+            const pendingCount = visibleProfiles.filter(item => item.status === 'pending').length;
+            const suspendedCount = visibleProfiles.filter(item => item.status === 'suspended').length;
+
+            const listHtml = filtered.length ? filtered.map(item => {
+              const isSelf = item.id === profile.id;
+              const isPrivileged = elevatedRoles.includes(item.role_id);
+              const canEdit = technical || !isPrivileged || isSelf;
+              const canDelete = !isSelf && (technical || !isPrivileged);
+              const cg = item.congregation_id ? congregationById.get(item.congregation_id) : null;
+              const sg = item.group_id ? groupById.get(item.group_id) : null;
+              const roleLabel = (roleById.get(item.role_id) || {}).label_fr || currentRoleLabel(item.role_id);
+              const subParts = [item.email || 'Sans e-mail'];
+              if (item.phone) subParts.push(item.phone);
+              if (technical) subParts.push(cg ? `${cg.name} (${cg.code})` : 'Sans assemblée');
+              if (sg) subParts.push(sg.name);
+
+              return `<div class="item-row">
+                <div class="item-row-top">
+                  <div style="min-width:0;flex:1;">
+                    <div class="item-title">${esc(item.full_name || 'Nom non renseigné')}${isSelf ? ' <span class="text-sm text-muted">(vous)</span>' : ''}</div>
+                    <div class="item-sub" style="word-break:break-word;">${esc(subParts.join(' • '))}</div>
+                  </div>
+                  <div class="flex gap-1" style="flex-shrink:0;">
+                    ${canEdit ? `<button class="btn btn-secondary btn-icon btn-sm" data-um-edit="${esc(item.id)}" title="Modifier">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                    </button>` : ''}
+                    ${canDelete ? `<button class="btn btn-danger btn-icon btn-sm" data-um-del="${esc(item.id)}" title="Supprimer">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+                    </button>` : ''}
+                  </div>
+                </div>
+                <div class="flex items-center gap-2" style="flex-wrap:wrap;">
+                  <span class="badge badge-primary">${esc(roleLabel)}</span>
+                  ${userStatusBadge(item.status)}
+                </div>
+              </div>`;
+            }).join('') : `<div class="empty-state"><strong>Aucun utilisateur trouvé</strong>Ajustez les filtres ou ajoutez un compte.</div>`;
+
+            const cgFilterHtml = technical ? `
+              <select id="umCongregationFilter">
+                <option value="">Toutes les assemblées</option>
+                <option value="__none__" ${congregationFilter === '__none__' ? 'selected' : ''}>Sans assemblée / En attente</option>
+                ${congregations.map(cg => `<option value="${esc(cg.id)}" ${congregationFilter === cg.id ? 'selected' : ''}>${esc(cg.name)} (${esc(cg.code)})</option>`).join('')}
+              </select>
+            ` : '';
+
+            openModal(
+              `${modalTitleText} (${visibleProfiles.length})`,
+              `<p class="text-sm text-muted mb-2">${technical
+                ? 'En tant qu’administrateur technique, vous gérez tous les utilisateurs de toutes les assemblées.'
+                : 'Vous gérez uniquement les membres de votre assemblée locale.'}</p>
+              <div class="stats-grid mb-3" style="grid-template-columns:repeat(auto-fit,minmax(90px,1fr));">
+                <div class="stat-box"><div class="stat-val">${visibleProfiles.length}</div><div class="stat-lbl">Total</div></div>
+                <div class="stat-box"><div class="stat-val success">${activeCount}</div><div class="stat-lbl">Actifs</div></div>
+                <div class="stat-box"><div class="stat-val warning">${pendingCount}</div><div class="stat-lbl">En attente</div></div>
+                <div class="stat-box"><div class="stat-val danger">${suspendedCount}</div><div class="stat-lbl">Suspendus</div></div>
+              </div>
+              <div class="filter-bar">
+                <input type="text" id="umSearchInput" placeholder="Rechercher nom, e-mail, téléphone…" value="${esc(search)}" />
+                ${cgFilterHtml}
+                <select id="umStatusFilter">
+                  <option value="">Tous les statuts</option>
+                  <option value="active" ${statusFilter === 'active' ? 'selected' : ''}>Actif</option>
+                  <option value="pending" ${statusFilter === 'pending' ? 'selected' : ''}>En attente</option>
+                  <option value="suspended" ${statusFilter === 'suspended' ? 'selected' : ''}>Suspendu</option>
+                </select>
+              </div>
+              <div class="item-list">${listHtml}</div>`,
+              `<button class="btn btn-secondary" id="umClose">Fermer</button>
+               ${!technical ? `<button class="btn btn-secondary" id="umOpenMembers">Fiches membres</button>` : ''}
+               <button class="btn btn-primary" id="umAddNew">${technical ? '+ Nouvel utilisateur' : '+ Nouveau membre'}</button>`
+            );
+
+            document.getElementById('umClose').addEventListener('click', closeModal);
+            const openMembersBtn = document.getElementById('umOpenMembers');
+            if (openMembersBtn) openMembersBtn.addEventListener('click', openMembersListModal);
+            document.getElementById('umAddNew').addEventListener('click', () => {
+              openUserFormModal(null, {
+                roles,
+                groups,
+                congregations,
+                technical,
+                profile,
+                filters: { search, status: statusFilter, congregation: congregationFilter }
+              });
+            });
+            document.getElementById('umSearchInput').addEventListener('input', (e) => {
+              search = e.target.value;
+              renderUsers();
+              const inp = document.getElementById('umSearchInput');
+              if (inp) { inp.focus(); inp.setSelectionRange(search.length, search.length); }
+            });
+            document.getElementById('umStatusFilter').addEventListener('change', (e) => {
+              statusFilter = e.target.value;
+              renderUsers();
+            });
+            const cgSelect = document.getElementById('umCongregationFilter');
+            if (cgSelect) cgSelect.addEventListener('change', (e) => {
+              congregationFilter = e.target.value;
+              renderUsers();
+            });
+            modalBody.querySelectorAll('[data-um-edit]').forEach(button => {
+              button.addEventListener('click', () => {
+                const target = visibleProfiles.find(item => item.id === button.dataset.umEdit);
+                if (!target) return;
+                openUserFormModal(target, {
+                  roles,
+                  groups,
+                  congregations,
+                  technical,
+                  profile,
+                  filters: { search, status: statusFilter, congregation: congregationFilter }
+                });
+              });
+            });
+            modalBody.querySelectorAll('[data-um-del]').forEach(button => {
+              button.addEventListener('click', () => {
+                const target = visibleProfiles.find(item => item.id === button.dataset.umDel);
+                if (!target) return;
+                confirmDialog(
+                  'Supprimer cet utilisateur ?',
+                  `Voulez-vous supprimer définitivement « ${target.full_name || target.email || 'cet utilisateur'} » ? Cette action est irréversible.`,
+                  async () => {
+                    try {
+                      const result = await window.SupabaseApp.deleteUser(target.id);
+                      if (!technical || (target.congregation_id && target.congregation_id === profile.congregation_id)) {
+                        await window.SupabaseApp.loadData();
+                      }
+                      toast(
+                        result && result.profileOnly
+                          ? 'Profil supprimé. Déployez la fonction manage-users pour supprimer aussi l’identifiant Auth.'
+                          : 'Utilisateur supprimé.',
+                        'success'
+                      );
+                      await openUserManagementModal({ search, status: statusFilter, congregation: congregationFilter });
+                    } catch (error) {
+                      toast(error.message || 'Impossible de supprimer cet utilisateur.', 'error');
+                      await openUserManagementModal({ search, status: statusFilter, congregation: congregationFilter });
+                    }
+                  },
+                  'Supprimer'
+                );
+              });
+            });
+          };
+          renderUsers();
+        } catch (error) {
+          openModal(modalTitleText, `<p class="text-sm" style="color:var(--danger);">${esc(error.message || 'Chargement impossible.')}</p>`, '<button class="btn btn-secondary" id="umErrorClose">Fermer</button>');
+          document.getElementById('umErrorClose').addEventListener('click', closeModal);
+        }
+      }
+
+      function openUserFormModal(existingUser, ctx) {
+        const technical = ctx.technical;
+        const caller = ctx.profile;
+        const isEdit = Boolean(existingUser);
+        const isSelf = isEdit && existingUser.id === caller.id;
+        const isCoordinator = caller.role_id === 'COBE_COORDINATOR';
+        const accessRoleIds = ['PROCLAIMER', 'GROUP_OVERSEER', 'SERVICE_OVERSEER', 'SECRETARY', 'COBE', 'COBE_COORDINATOR', 'LOCAL_ADMIN', 'VCM_COORDINATOR', 'TECHNICAL_ADMIN'];
+        const coordinatorRoleIds = ['PROCLAIMER', 'GROUP_OVERSEER', 'SERVICE_OVERSEER', 'SECRETARY', 'COBE', 'VCM_COORDINATOR'];
+
+        const assignableRoles = technical
+          ? ctx.roles.filter(r => accessRoleIds.includes(r.id))
+          : isCoordinator
+            ? ctx.roles.filter(r => coordinatorRoleIds.includes(r.id))
+            : ctx.roles.filter(r => r.id === (isEdit ? existingUser.role_id : 'PROCLAIMER'));
+
+        const roleDisabled = isSelf || (!technical && !isCoordinator);
+        const initialRole = isEdit ? (existingUser.role_id || 'PROCLAIMER') : 'PROCLAIMER';
+        const initialCongregation = technical
+          ? (isEdit ? (existingUser.congregation_id || '') : '')
+          : (caller.congregation_id || '');
+        const initialGroup = isEdit ? (existingUser.group_id || '') : '';
+        const initialStatus = isEdit ? (existingUser.status || 'active') : 'active';
+
+        const congregationOptions = technical
+          ? `<option value="">— Sans assemblée (technique / en attente) —</option>`
+            + ctx.congregations.map(cg => `<option value="${esc(cg.id)}" ${initialCongregation === cg.id ? 'selected' : ''}>${esc(cg.name)} (${esc(cg.code)})${cg.status === 'suspended' ? ' — suspendue' : ''}</option>`).join('')
+          : '';
+
+        const buildGroupOptions = (cgId, selectedGroupId) => {
+          const matching = cgId ? ctx.groups.filter(sg => sg.congregation_id === cgId) : [];
+          return `<option value="">— Aucun groupe —</option>`
+            + matching.map(sg => `<option value="${esc(sg.id)}" ${selectedGroupId === sg.id ? 'selected' : ''}>${esc(sg.name)}</option>`).join('');
+        };
+
+        const roleOptions = assignableRoles.map(role =>
+          `<option value="${esc(role.id)}" ${initialRole === role.id ? 'selected' : ''}>${esc(role.label_fr)}</option>`
+        ).join('');
+
+        const body = `
+          <div class="form-grid cols-2">
+            <div class="form-group" style="grid-column:1/-1;">
+              <label for="ufFullName">Nom complet *</label>
+              <input type="text" id="ufFullName" maxlength="120" value="${esc(isEdit ? (existingUser.full_name || '') : '')}" placeholder="Ex. Jean Mukendi" />
+            </div>
+            <div class="form-group">
+              <label for="ufEmail">Adresse e-mail *</label>
+              <input type="email" id="ufEmail" value="${esc(isEdit ? (existingUser.email || '') : '')}" placeholder="membre@exemple.org" ${isEdit && !technical ? 'disabled' : ''} />
+            </div>
+            <div class="form-group">
+              <label for="ufPhone">Téléphone</label>
+              <input type="tel" id="ufPhone" value="${esc(isEdit ? (existingUser.phone || '') : '')}" placeholder="+243 ..." />
+            </div>
+            <div class="form-group" style="grid-column:1/-1;">
+              <label for="ufPassword">${isEdit ? 'Nouveau mot de passe (optionnel, min. 8 car.)' : 'Mot de passe * (min. 8 caractères)'}</label>
+              <input type="password" id="ufPassword" minlength="8" autocomplete="new-password" placeholder="${isEdit ? 'Laisser vide pour conserver le mot de passe actuel' : 'Minimum 8 caractères'}" />
+            </div>
+            ${technical ? `<div class="form-group" style="grid-column:1/-1;">
+              <label for="ufCongregation">Assemblée locale</label>
+              <select id="ufCongregation" ${isSelf ? 'disabled' : ''}>${congregationOptions}</select>
+            </div>` : ''}
+            <div class="form-group">
+              <label for="ufGroup">Groupe de prédication</label>
+              <select id="ufGroup" ${isSelf ? 'disabled' : ''}>${buildGroupOptions(initialCongregation, initialGroup)}</select>
+            </div>
+            <div class="form-group">
+              <label for="ufRole">Rôle d’accès</label>
+              <select id="ufRole" ${roleDisabled ? 'disabled' : ''}>
+                ${roleOptions || `<option value="${esc(initialRole)}">${esc(currentRoleLabel(initialRole))}</option>`}
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="ufStatus">Statut du compte</label>
+              <select id="ufStatus" ${isSelf ? 'disabled' : ''}>
+                <option value="active" ${initialStatus === 'active' ? 'selected' : ''}>Actif</option>
+                ${technical ? `<option value="pending" ${initialStatus === 'pending' ? 'selected' : ''}>En attente</option>` : ''}
+                <option value="suspended" ${initialStatus === 'suspended' ? 'selected' : ''}>Suspendu</option>
+              </select>
+            </div>
+          </div>
+          ${!isEdit ? `<p class="text-sm text-muted mt-2">La création d’un compte avec e-mail et mot de passe utilise la fonction sécurisée Supabase « manage-users ».</p>` : ''}
+        `;
+
+        openModal(
+          isEdit ? 'Modifier l’utilisateur' : (technical ? 'Ajouter un utilisateur' : 'Ajouter un membre'),
+          body,
+          `<button class="btn btn-secondary" id="ufCancel">Annuler</button>
+           <button class="btn btn-primary" id="ufSave">${isEdit ? 'Enregistrer' : 'Créer le compte'}</button>`
+        );
+
+        const cgEl = document.getElementById('ufCongregation');
+        const groupEl = document.getElementById('ufGroup');
+        const roleEl = document.getElementById('ufRole');
+        const syncTechFields = () => {
+          if (!technical || !cgEl || !roleEl) return;
+          const isTechRole = roleEl.value === 'TECHNICAL_ADMIN';
+          if (isTechRole) {
+            cgEl.value = '';
+            cgEl.disabled = true;
+            groupEl.innerHTML = buildGroupOptions('', '');
+            groupEl.disabled = true;
+          } else {
+            cgEl.disabled = isSelf;
+            groupEl.disabled = isSelf;
+            groupEl.innerHTML = buildGroupOptions(cgEl.value, groupEl.value);
+          }
+        };
+        if (cgEl) cgEl.addEventListener('change', () => {
+          groupEl.innerHTML = buildGroupOptions(cgEl.value, '');
+        });
+        if (roleEl) roleEl.addEventListener('change', syncTechFields);
+        syncTechFields();
+
+        document.getElementById('ufCancel').addEventListener('click', () => openUserManagementModal(ctx.filters));
+        const saveButton = document.getElementById('ufSave');
+        saveButton.addEventListener('click', async () => {
+          const fullName = document.getElementById('ufFullName').value.trim();
+          const email = document.getElementById('ufEmail').value.trim().toLowerCase();
+          const phone = document.getElementById('ufPhone').value.trim();
+          const password = document.getElementById('ufPassword').value;
+          const selectedRole = roleEl ? roleEl.value : initialRole;
+          const selectedCg = technical && cgEl ? (cgEl.value || null) : caller.congregation_id;
+          const selectedGroup = groupEl ? (groupEl.value || null) : null;
+          const selectedStatus = document.getElementById('ufStatus').value;
+
+          saveButton.disabled = true;
+          try {
+            if (isEdit) {
+              await window.SupabaseApp.updateUser(existingUser.id, {
+                full_name: fullName,
+                email: technical ? email : undefined,
+                current_email: existingUser.email || '',
+                phone,
+                password: password || undefined,
+                congregation_id: technical && !isSelf ? selectedCg : undefined,
+                group_id: isSelf ? undefined : selectedGroup,
+                role_id: !roleDisabled ? selectedRole : undefined,
+                status: isSelf ? undefined : selectedStatus
+              });
+              toast('Utilisateur mis à jour.', 'success');
+            } else {
+              await window.SupabaseApp.createUser({
+                full_name: fullName,
+                email,
+                phone,
+                password,
+                congregation_id: selectedCg,
+                group_id: selectedGroup,
+                role_id: selectedRole,
+                status: selectedStatus
+              });
+              toast('Utilisateur créé avec succès.', 'success');
+            }
+            if (!technical || isSelf || (selectedCg && selectedCg === caller.congregation_id)) {
+              await window.SupabaseApp.loadData();
+            }
+            await openUserManagementModal(ctx.filters);
+          } catch (error) {
+            toast(error.message || 'Impossible d’enregistrer l’utilisateur.', 'error');
+            saveButton.disabled = false;
+          }
+        });
+      }
+
       async function openRoleManagementModal() {
         const profile = currentSupabaseProfile();
         if (!profile || !window.SupabaseApp.canManageRoles()) {
@@ -3013,6 +3434,9 @@
           const rows = profiles.map(item => {
             const locked = item.id === profile.id || item.role_id === 'TECHNICAL_ADMIN' || (!technical && elevatedRoles.includes(item.role_id));
             const adminManaged = adminProfiles && item.id !== profile.id && !['TECHNICAL_ADMIN', 'LOCAL_ADMIN'].includes(item.role_id);
+          const assignableRoles = roles.filter(role => accessRoleIds.includes(role.id) && (technical || !elevatedRoles.includes(role.id)));
+          const rows = profiles.map(item => {
+            const locked = item.id === profile.id || (!technical && elevatedRoles.includes(item.role_id));
             const options = assignableRoles.map(role => {
               const disabled = locked || (!technical && elevatedRoles.includes(role.id));
               return `<option value="${esc(role.id)}" ${item.role_id === role.id ? 'selected' : ''} ${disabled ? 'disabled' : ''}>${esc(role.label_fr)}</option>`;
@@ -3026,7 +3450,7 @@
           }).join('');
           openModal(
             'Attribution des rôles',
-            `<p class="text-sm text-muted mb-3">L’administrateur technique n’appartient à aucune assemblée et attribue uniquement les coordinateurs COBE. Le coordinateur COBE attribue les autres rôles d’accès dans sa congrégation ; les fonctions, adjoints et attributions de prédication se gèrent dans le gestionnaire dédié.</p>
+            `<p class="text-sm text-muted mb-3">L’administrateur technique n’appartient à aucune assemblée et peut attribuer tous les rôles d’accès. Le coordinateur COBE attribue les rôles non privilégiés dans sa congrégation ; les fonctions, adjoints et attributions de prédication se gèrent dans le gestionnaire dédié.</p>
              <div class="table-wrap"><table><thead><tr><th>Membre</th><th>Rôle actuel</th><th>Nouveau rôle</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="4">Aucun compte visible.</td></tr>'}</tbody></table></div>`,
             '<button class="btn btn-secondary" id="roleClose">Fermer</button>'
           );

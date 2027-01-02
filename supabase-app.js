@@ -544,6 +544,7 @@
 
   function canDeleteMembers() {
     return Boolean(profile && (platformAdmin || ['LOCAL_ADMIN', 'COBE_COORDINATOR', 'SECRETARY', 'TECHNICAL_ADMIN'].includes(profile.role_id)));
+    return Boolean(profile && ['LOCAL_ADMIN', 'GROUP_OVERSEER', 'COBE_COORDINATOR', 'SECRETARY'].includes(profile.role_id));
   }
 
   function canPublishAssemblyContent() {
@@ -560,6 +561,14 @@
 
   function canManageCongregations() {
     return Boolean(profile && (platformAdmin || profile.role_id === 'TECHNICAL_ADMIN'));
+  }
+
+  function canManageAllUsers() {
+    return Boolean(profile && (platformAdmin || profile.role_id === 'TECHNICAL_ADMIN'));
+  }
+
+  function canManageUsers() {
+    return Boolean(profile && (canManageAllUsers() || ['COBE_COORDINATOR', 'SECRETARY', 'LOCAL_ADMIN'].includes(profile.role_id)));
   }
 
   function canManageRoles() {
@@ -864,9 +873,171 @@
   }
 
   async function listProfiles() {
-    const { data, error } = await client.from('profiles').select('id, full_name, email, role_id, congregation_id, group_id, status').order('full_name');
+    const { data, error } = await client.from('profiles').select('id, full_name, email, phone, role_id, congregation_id, group_id, status, created_at').order('full_name');
     if (error) throw error;
     return data || [];
+  }
+
+  async function listServiceGroups(targetCongregationId) {
+    let query = client.from('service_groups').select('id, name, congregation_id').order('name');
+    if (targetCongregationId) query = query.eq('congregation_id', targetCongregationId);
+    const { data, error } = await query;
+    if (error) throw error;
+    return data || [];
+  }
+
+  function isEdgeFunctionUnavailable(error) {
+    if (!error) return false;
+    const status = Number((error.context && error.context.status) || error.status || 0);
+    const msg = String(error.message || '');
+    return status === 404
+      || /failed to send a request to the edge function|function not found|relay error|not_found/i.test(msg);
+  }
+
+  async function invokeManageUsers(payload) {
+    if (!client || !client.functions) {
+      const err = new Error('Le service serveur de gestion des utilisateurs n’est pas disponible.');
+      err.functionUnavailable = true;
+      throw err;
+    }
+    const { data, error } = await client.functions.invoke('manage-users', { body: payload });
+    if (error) {
+      if (isEdgeFunctionUnavailable(error)) {
+        const unavailableErr = new Error('La fonction serveur manage-users n’est pas encore déployée sur Supabase.');
+        unavailableErr.functionUnavailable = true;
+        throw unavailableErr;
+      }
+      let message = error.message || 'Erreur lors de la gestion de l’utilisateur.';
+      if (error.context && typeof error.context.json === 'function') {
+        try {
+          const parsed = await error.context.json();
+          if (parsed && parsed.error) message = parsed.error;
+        } catch (parseErr) {}
+      }
+      throw new Error(message);
+    }
+    if (data && data.error) throw new Error(data.error);
+    return data;
+  }
+
+  async function createUser(values) {
+    if (!canManageUsers()) throw new Error('Vous n’êtes pas autorisé à ajouter des utilisateurs.');
+    const technical = canManageAllUsers();
+    const payload = {
+      action: 'create',
+      full_name: String(values.full_name || '').trim(),
+      email: String(values.email || '').trim().toLowerCase(),
+      password: String(values.password || ''),
+      phone: String(values.phone || '').trim() || null,
+      congregation_id: technical ? (values.congregation_id || null) : congregationId,
+      group_id: values.group_id || null,
+      role_id: technical ? (values.role_id || 'PROCLAIMER') : (profile.role_id === 'COBE_COORDINATOR' ? (values.role_id || 'PROCLAIMER') : 'PROCLAIMER'),
+      status: values.status || 'active'
+    };
+    if (!payload.full_name) throw new Error('Le nom complet est obligatoire.');
+    if (!payload.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.email)) throw new Error('Saisissez une adresse e-mail valide.');
+    if (payload.password.length < 8) throw new Error('Le mot de passe doit contenir au moins 8 caractères.');
+    if (payload.role_id === 'TECHNICAL_ADMIN') {
+      payload.congregation_id = null;
+      payload.group_id = null;
+    } else if (payload.status === 'active' && !payload.congregation_id) {
+      throw new Error('Sélectionnez une assemblée locale pour ce compte actif.');
+    }
+    try {
+      const result = await invokeManageUsers(payload);
+      return result.user;
+    } catch (error) {
+      if (error.functionUnavailable) {
+        throw new Error('Pour créer un compte de connexion (e-mail + mot de passe), déployez la fonction Edge Supabase « manage-users » incluse dans le dépôt.');
+      }
+      throw error;
+    }
+  }
+
+  async function updateUser(userId, values) {
+    if (!canManageUsers()) throw new Error('Vous n’êtes pas autorisé à modifier des utilisateurs.');
+    if (!userId) throw new Error('Identifiant utilisateur manquant.');
+    const technical = canManageAllUsers();
+    const isSelf = userId === profile.id;
+    const payload = {
+      action: 'update',
+      user_id: userId,
+      full_name: values.full_name !== undefined ? String(values.full_name).trim() : undefined,
+      phone: values.phone !== undefined ? (String(values.phone).trim() || null) : undefined
+    };
+    if (values.email !== undefined && technical) payload.email = String(values.email).trim().toLowerCase();
+    if (values.password) payload.password = String(values.password);
+    if (!isSelf) {
+      if (values.group_id !== undefined) payload.group_id = values.group_id || null;
+      if (values.status !== undefined) payload.status = values.status;
+      if (technical) {
+        if (values.congregation_id !== undefined) payload.congregation_id = values.congregation_id || null;
+        if (values.role_id !== undefined) payload.role_id = values.role_id;
+        if (payload.role_id === 'TECHNICAL_ADMIN') {
+          payload.congregation_id = null;
+          payload.group_id = null;
+        }
+      } else if (profile.role_id === 'COBE_COORDINATOR' && values.role_id !== undefined) {
+        payload.role_id = values.role_id;
+      }
+    }
+    if (payload.full_name !== undefined && !payload.full_name) {
+      throw new Error('Le nom complet est obligatoire.');
+    }
+    if (payload.password && payload.password.length < 8) {
+      throw new Error('Le nouveau mot de passe doit contenir au moins 8 caractères.');
+    }
+    const needsAuthAdmin = Boolean(payload.password || (payload.email !== undefined && payload.email !== values.current_email));
+    try {
+      const result = await invokeManageUsers(payload);
+      return result.user;
+    } catch (error) {
+      if (!error.functionUnavailable || needsAuthAdmin) {
+        if (error.functionUnavailable && needsAuthAdmin) {
+          throw new Error('Modifier l’e-mail ou le mot de passe nécessite la fonction Edge Supabase « manage-users ». Vous pouvez déjà modifier les autres champs sans changer l’e-mail ni le mot de passe.');
+        }
+        throw error;
+      }
+      // Safe fallback to direct RLS-protected profiles update when Auth credentials are unchanged.
+      const dbValues = {};
+      if (payload.full_name !== undefined) dbValues.full_name = payload.full_name;
+      if (payload.phone !== undefined) dbValues.phone = payload.phone;
+      if (!isSelf) {
+        if (payload.group_id !== undefined) dbValues.group_id = payload.group_id;
+        if (payload.status !== undefined) dbValues.status = payload.status;
+        if (technical && payload.congregation_id !== undefined) dbValues.congregation_id = payload.congregation_id;
+        if (payload.role_id !== undefined) dbValues.role_id = payload.role_id;
+      }
+      const { data, error: dbError } = await client
+        .from('profiles')
+        .update(dbValues)
+        .eq('id', userId)
+        .select('id, full_name, email, phone, role_id, congregation_id, group_id, status, created_at')
+        .maybeSingle();
+      if (dbError) throw dbError;
+      if (!data) throw new Error('Utilisateur introuvable ou modification refusée.');
+      return data;
+    }
+  }
+
+  async function deleteUser(userId) {
+    if (!canManageUsers()) throw new Error('Vous n’êtes pas autorisé à supprimer des utilisateurs.');
+    if (!userId) throw new Error('Identifiant utilisateur manquant.');
+    if (userId === profile.id) throw new Error('Vous ne pouvez pas supprimer votre propre compte.');
+    try {
+      return await invokeManageUsers({ action: 'delete', user_id: userId });
+    } catch (error) {
+      if (!error.functionUnavailable) throw error;
+      const { data, error: dbError } = await client
+        .from('profiles')
+        .delete()
+        .eq('id', userId)
+        .select('id')
+        .maybeSingle();
+      if (dbError) throw dbError;
+      if (!data) throw new Error('Utilisateur introuvable ou suppression refusée.');
+      return { deleted: true, id: userId, profileOnly: true };
+    }
   }
 
   async function listCongregations() {
@@ -1231,10 +1402,14 @@
     const accessRoles = ['PROCLAIMER', 'GROUP_OVERSEER', 'SERVICE_OVERSEER', 'SECRETARY', 'COBE', 'COBE_COORDINATOR', 'LOCAL_ADMIN', 'VCM_COORDINATOR', 'TECHNICAL_ADMIN'];
     if (!accessRoles.includes(roleId)) throw new Error('Ce rôle doit être attribué depuis le gestionnaire des fonctions et attributions.');
     const technical = canAssignElevatedRoles();
-    if (technical && roleId !== 'COBE_COORDINATOR') throw new Error('L’administrateur technique ne peut attribuer que le rôle de coordinateur COBE.');
     if (!technical && ['COBE_COORDINATOR', 'LOCAL_ADMIN', 'TECHNICAL_ADMIN'].includes(roleId)) throw new Error('Ce rôle est réservé à l’administrateur technique.');
-    if (profileId === profile.id && !platformAdmin) throw new Error('Vous ne pouvez pas modifier votre propre rôle.');
-    const { data, error } = await client.from('profiles').update({ role_id: roleId }).eq('id', profileId).select('*').maybeSingle();
+    if (profileId === profile.id) throw new Error('Vous ne pouvez pas modifier votre propre rôle.');
+    const updates = { role_id: roleId };
+    if (roleId === 'TECHNICAL_ADMIN') {
+      updates.congregation_id = null;
+      updates.group_id = null;
+    }
+    const { data, error } = await client.from('profiles').update(updates).eq('id', profileId).select('*').maybeSingle();
     if (error) throw error;
     if (!data) throw new Error('Profil introuvable.');
     return data;
@@ -1294,9 +1469,12 @@
     canManageMeetingAssignments,
     canManageFunctionEntries,
     canManageCongregations,
+    canManageUsers,
+    canManageAllUsers,
     applyRoleVisibility,
     listRoles,
     listProfiles,
+    listServiceGroups,
     listCongregations,
     saveCongregation,
     listPendingProfiles,
@@ -1316,6 +1494,9 @@
     deleteMeetingAssignment,
     adminUpdateProfile,
     deleteProfile,
+    createUser,
+    updateUser,
+    deleteUser,
     updateOwnProfile,
     assignRole,
     enabled: true

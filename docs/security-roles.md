@@ -20,13 +20,19 @@ Le PWA synchronise **membres**, **rapports mensuels**, **tâches**, **programmes
 | Administrateur local | Gestion des données principales et des profils de sa congrégation. |
 | Coordinateur VCM | Programme des réunions et attributions individuelles semaine/week-end de sa congrégation, publication d’assemblée. |
 | Administrateur technique | CRUD global des profils et fiches membres de toutes les assemblées et gestion des assemblées de la plateforme, sans appartenance à une assemblée ni fiche membre ; les comptes Auth restent hors de ce périmètre. |
+| Secrétaire | Gestion des membres et comptes non privilégiés de son assemblée (ajouter, modifier, supprimer), lecture/gestion des rapports, publication d’assemblée et traitement des demandes. |
+| Anciens (COBE) | Lecture élargie des membres, rapports et tâches, gestion des tâches, publication d’assemblée et lecture de l’audit. |
+| Coordinateur du collège des anciens (`COBE_COORDINATOR`) | Programme des réunions, tâches des anciens, publication d’assemblée, gestion des membres et comptes non privilégiés de son assemblée (ajouter, modifier, supprimer), attribution des rôles d’accès non privilégiés, fonctions, rôles avec adjoints et attributions de prédication de sa congrégation. |
+| Administrateur local | Gestion des données principales et des profils non privilégiés de sa congrégation. |
+| Coordinateur VCM | Programme des réunions, ses propres données et publication d’assemblée. |
+| Administrateur technique | Gestion centralisée de tous les utilisateurs de toutes les assemblées (ajouter, modifier, supprimer), attribution des rôles d’accès et gestion des assemblées de la plateforme, sans appartenance à une assemblée ni fiche membre. |
 
 ## Premier compte et inscription
 
 1. Dans le SQL Editor Supabase, récupérer le code aléatoire de `setup_secrets` avec un accès administrateur. Ce code est à usage unique et ne doit pas être commité.
 2. Créer le premier compte depuis le PWA avec ce code, le nom de l’assemblée et son code. Le trigger Auth crée la congrégation et attribue `LOCAL_ADMIN` au premier profil.
 3. Les comptes suivants peuvent utiliser le code de l’assemblée ou, sans code, indiquer le nom exact de leur assemblée. Si une seule assemblée active correspond au nom, sans tenir compte de la casse, le trigger leur attribue `PROCLAIMER` et les active. Sans correspondance ou en cas de doublon, le profil reste `pending`.
-4. L’administrateur technique n’appartient à aucune congrégation et ne peut attribuer que `COBE_COORDINATOR`. Le coordinateur COBE attribue les autres rôles d’accès dans sa congrégation et gère les fonctions, les rôles avec adjoints et les attributions de prédication. Aucun utilisateur ne peut modifier son propre rôle depuis l’interface.
+4. L’administrateur technique n’appartient à aucune congrégation et peut gérer tous les utilisateurs de toutes les assemblées (ajouter, modifier, supprimer) via la migration `2026-12-30_user_management.sql` et la fonction Edge Supabase `supabase/functions/manage-users`. Le coordinateur COBE et le secrétaire gèrent uniquement les membres et comptes non privilégiés de leur propre assemblée. Aucun utilisateur ne peut modifier son propre rôle, son propre statut ni se supprimer lui-même.
 5. La 2FA TOTP reste disponible dans le PWA, mais n’est plus obligatoire pour les rôles nommés depuis la migration `2026-12-26_disable_mfa.sql`.
 
 Le trigger ne permet pas à un utilisateur de choisir un rôle élevé. Le rattachement par nom est limité à une correspondance unique avec une assemblée active.

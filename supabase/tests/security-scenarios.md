@@ -62,6 +62,15 @@ Exécuter ces scénarios sur un projet Supabase de test avec deux congrégations
 - Une attribution de rôle d’assemblée principal sans adjoint, avec un adjoint d’une autre congrégation ou avec le même membre comme adjoint est refusée.
 - Deux activités pour le même membre, la même année et le même mois sont refusées par la contrainte d’unicité.
 
+## Gestion des utilisateurs
+
+- L’administrateur technique lit, crée (via `manage-users`), modifie et supprime les utilisateurs de toutes les assemblées et les comptes en attente, sans jamais pouvoir se supprimer ni modifier son propre rôle, statut ou rattachement.
+- Le coordinateur COBE et le secrétaire ajoutent, modifient et suppriment uniquement les membres et comptes non privilégiés de leur propre assemblée ; toute action sur une autre assemblée est refusée.
+- Le coordinateur COBE peut attribuer les rôles d’accès non privilégiés dans sa congrégation, mais pas `COBE_COORDINATOR`, `LOCAL_ADMIN` ni `TECHNICAL_ADMIN`.
+- Le secrétaire ne peut modifier ni le rôle d’accès, ni l’e-mail dans `profiles`, ni la congrégation d’un utilisateur, et ne peut pas modifier ou supprimer un compte privilégié.
+- L’attribution du rôle `TECHNICAL_ADMIN` à un compte lié à une fiche membre ou avec une congrégation/groupe non nul est refusée.
+- La création de compte avec mot de passe et la suppression définitive dans `auth.users` passent exclusivement par la fonction Edge `manage-users` (jamais via la clé `service_role` dans le navigateur).
+
 ## Audit et MFA
 
 - toute création, modification ou suppression d’un membre, rapport, tâche, programme, activité mensuelle, publication, demande/avis, territoire, fonction, rôle d’assemblée ou attribution de prédication produit une entrée `audit_logs` ;
