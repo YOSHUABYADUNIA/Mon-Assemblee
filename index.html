@@ -2554,7 +2554,7 @@
             <div class="card-header">
               <div>
                 <h3 class="card-title">Fonctions et attributions</h3>
-                <p class="card-desc">Attribuez les fonctions, les rôles d’assemblée avec leurs adjoints et le service de prédication aux membres de votre congrégation.</p>
+                <p class="card-desc">Attribuez les fonctions, les rôles d’assemblée avec leurs adjoints et le service de prédication aux membres ${profile && profile.role_id === 'TECHNICAL_ADMIN' ? 'de toutes les assemblées' : 'de votre congrégation'}.</p>
               </div>
               <button class="btn btn-primary btn-sm" id="btnManageAssignments">Gérer les attributions</button>
             </div>
@@ -3548,7 +3548,7 @@
               <div class="item-row-top">
                 <div>
                   <div class="item-title">${esc(member ? member.name : 'Rapport de prédication')}</div>
-                  <div class="item-sub">${esc(report.report_date)} • ${esc(pioneerRoleLabel(report.pioneer_role) || 'Activité libre')} • ${esc(report.hours)} h</div>
+                  <div class="item-sub">${esc(report.report_date)} • ${esc(pioneerRoleLabel(report.pioneer_role) || 'Activité libre')} • ${esc(report.hours)} h • ${esc(report.bible_studies || 0)} étude(s)</div>
                 </div>
                 ${canEdit ? `<div class="flex gap-1"><button class="btn btn-secondary btn-sm" data-edit-preaching-report="${esc(report.id)}">Modifier</button><button class="btn btn-danger btn-sm" data-del-preaching-report="${esc(report.id)}">Supprimer</button></div>` : ''}
               </div>
@@ -3588,13 +3588,14 @@
       }
 
       function openPreachingReportFormModal(report) {
-        const current = report || { report_date: new Date().toISOString().slice(0, 10), pioneer_role: '', hours: 0, content: '', status: 'Envoyé' };
+        const current = report || { report_date: new Date().toISOString().slice(0, 10), pioneer_role: '', hours: 0, bible_studies: 0, content: '', status: 'Envoyé' };
         openModal(
           report ? 'Modifier le rapport de prédication' : 'Nouveau rapport de prédication',
           `<div class="form-grid cols-2">
             <div class="form-group"><label for="prDate">Date *</label><input type="date" id="prDate" value="${esc(current.report_date)}" /></div>
             <div class="form-group"><label for="prRole">Rôle de pionnier</label><select id="prRole"><option value="">Activité libre</option>${Object.entries({ PIONNIER_AUXILIAIRE: 'Pionnier auxiliaire (30 h)', PIONNIER_PERMANENT: 'Pionnier permanent (50 h)', PIONNIER_SPECIAL: 'Pionnier spécial (100 h)', MISSIONNAIRE: 'Missionnaire (100 h)' }).map(([id, label]) => `<option value="${id}" ${current.pioneer_role === id ? 'selected' : ''}>${label}</option>`).join('')}</select></div>
             <div class="form-group"><label for="prHours">Heures</label><input type="number" id="prHours" min="0" step="0.5" value="${esc(current.hours)}" /></div>
+            <div class="form-group"><label for="prStudies">Études de la Bible</label><input type="number" id="prStudies" min="0" step="1" value="${esc(current.bible_studies || 0)}" /></div>
             <div class="form-group"><label for="prStatus">Statut</label><select id="prStatus"><option value="Brouillon" ${current.status === 'Brouillon' ? 'selected' : ''}>Brouillon</option><option value="Envoyé" ${current.status === 'Envoyé' ? 'selected' : ''}>Envoyé</option><option value="Lu" ${current.status === 'Lu' ? 'selected' : ''}>Lu</option></select></div>
             <div class="form-group" style="grid-column:1/-1;"><label for="prContent">Rapport *</label><textarea id="prContent">${esc(current.content)}</textarea></div>
           </div>`,
@@ -3624,6 +3625,7 @@
               report_date: document.getElementById('prDate').value,
               pioneer_role: roleSelect.value || null,
               hours: Number(hoursInput.value) || 0,
+              bible_studies: Number(document.getElementById('prStudies').value) || 0,
               content: document.getElementById('prContent').value,
               status: document.getElementById('prStatus').value
             });

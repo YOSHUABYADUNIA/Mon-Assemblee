@@ -551,7 +551,7 @@
   }
 
   function canManageAssignments() {
-    return Boolean(profile && congregationId && (profile.role_id === 'COBE_COORDINATOR' || profile.role_id === 'LOCAL_ADMIN'));
+    return Boolean(profile && (canManageCongregations() || (congregationId && (profile.role_id === 'COBE_COORDINATOR' || profile.role_id === 'LOCAL_ADMIN'))));
   }
 
   function canManageMeetingAssignments() {
@@ -611,7 +611,7 @@
     try {
       localStorage.setItem(LOCAL_MODULES_KEY, JSON.stringify(localModules));
     } catch (error) {}
-    if (client && profile && congregationId) {
+    if (client && profile && (congregationId || canManageCongregations())) {
       clearTimeout(syncTimer);
       syncTimer = setTimeout(() => syncMainData(state), 400);
     }
@@ -731,7 +731,7 @@
       const member = findMember(state, item.memberId);
       return {
         id: item.id,
-        congregation_id: congregationId,
+        congregation_id: item.congregation_id || item.congregationId || (member && member.congregation_id) || congregationId,
         member_id: item.memberId || (member && member.id) || null,
         member_name: item.memberName || item.member_name || (member && member.name) || '',
         role_id: item.roleId || item.role_id || null,
@@ -744,7 +744,7 @@
       const adjoint = findMember(state, item.adjointMemberId);
       return {
         id: item.id,
-        congregation_id: congregationId,
+        congregation_id: item.congregation_id || item.congregationId || (member && member.congregation_id) || congregationId,
         member_id: item.memberId || (member && member.id) || null,
         member_name: item.memberName || item.member_name || (member && member.name) || '',
         role_id: item.roleId || item.role_id || null,
@@ -775,6 +775,7 @@
       do {
         syncQueued = false;
         for (const key of MAIN_KEYS) {
+          if (!congregationId && !['memberFunctions', 'memberAssemblyRoles', 'ministryAssignments'].includes(key)) continue;
           const table = TABLE_BY_KEY[key];
           if (key === 'weeks') state[key] = (state[key] || []).map(item => buildRow(key, item, state).payload);
           const current = new Map((state[key] || []).filter(item => item.id).map(item => [item.id, item]));
@@ -1275,6 +1276,7 @@
       report_date: values.report_date || new Date().toISOString().slice(0, 10),
       pioneer_role: pioneerRole,
       hours: pioneerRole ? pioneerHours[pioneerRole] : Number(values.hours) || 0,
+      bible_studies: Number(values.bible_studies !== undefined ? values.bible_studies : values.bibleStudies) || 0,
       content,
       status: values.status || 'Envoyé'
     };
